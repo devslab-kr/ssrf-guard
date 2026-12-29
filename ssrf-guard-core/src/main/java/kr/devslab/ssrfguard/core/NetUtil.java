@@ -4,6 +4,7 @@ import java.net.IDN;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
+import java.util.Locale;
 
 /**
  * Host-string and IP-classification helpers. Used by every guard component —
@@ -124,9 +125,9 @@ public final class NetUtil {
         // IDN.toASCII rejects IP literals on some JDKs; the looksLikeIpLiteral
         // check above keeps IDN out of the path for those.
         if (looksLikeIpLiteral(h)) {
-            return h.toLowerCase();
+            return h.toLowerCase(Locale.ROOT);
         }
-        return IDN.toASCII(h, IDN.ALLOW_UNASSIGNED).toLowerCase();
+        return IDN.toASCII(h, IDN.ALLOW_UNASSIGNED).toLowerCase(Locale.ROOT);
     }
 
     /**

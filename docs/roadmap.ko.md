@@ -19,7 +19,7 @@
 - **모듈:** core, llm, HTTP 클라이언트 어댑터 6종(RestTemplate·RestClient·
   WebClient·Feign·OkHttp·JdkHttp·HttpClient5), LLM 어댑터 2종(Spring AI·
   LangChain4j), 벤치마크
-- **테스트** 3.3.1 후보에서 240개
+- **테스트** 3.3.1 후보에서 251개
 - **데모:** [devslab-examples](https://github.com/devslab-kr/devslab-examples)에 8종
 
 ## 다음

@@ -6,17 +6,28 @@ import kr.devslab.ssrfguard.core.NoOpSsrfGuardMetrics;
 import kr.devslab.ssrfguard.core.SsrfGuardException;
 import kr.devslab.ssrfguard.core.UrlPolicy;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -90,6 +101,44 @@ class SsrfGuardedHttpClientTest {
         assertThatExceptionOfType(ExecutionException.class)
                 .isThrownBy(future::get)
                 .withCauseInstanceOf(SsrfGuardException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void closes_the_redirect_stream_if_delivery_fails_before_or_after_it_arrives(boolean lateStream)
+            throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("https://api.example.com/")).build();
+        var delegate = mock(HttpClient.class);
+        when(delegate.followRedirects()).thenReturn(HttpClient.Redirect.NEVER);
+        var info = mock(HttpResponse.ResponseInfo.class);
+        when(info.statusCode()).thenReturn(302);
+        when(info.headers()).thenReturn(HttpHeaders.of(Map.of("Location", List.of("/next")), (n, v) -> true));
+        var subscriberReady = new CompletableFuture<HttpResponse.BodySubscriber<Void>>();
+        var delivery = new CompletableFuture<HttpResponse<Void>>();
+        var cancelled = new AtomicBoolean();
+        when(delegate.<Void>sendAsync(eq(request), any())).thenAnswer(call -> {
+            HttpResponse.BodyHandler<Void> handler = call.getArgument(1);
+            var subscriber = handler.apply(info);
+            subscriber.onSubscribe(new Flow.Subscription() {
+                @Override public void request(long n) { }
+                @Override public void cancel() { cancelled.set(true); }
+            });
+            subscriberReady.complete(subscriber);
+            return delivery;
+        });
+
+        var client = new SsrfGuardedHttpClient(delegate, policy(List.of("api.example.com")), false);
+        var result = client.sendAsync(request, HttpResponse.BodyHandlers.discarding());
+        var subscriber = subscriberReady.get(5, TimeUnit.SECONDS);
+        if (!lateStream) subscriber.getBody().toCompletableFuture().get(5, TimeUnit.SECONDS);
+        boolean closedBeforeDelivery = cancelled.get();
+        var failure = new IOException("delivery failed");
+        delivery.completeExceptionally(failure);
+        assertThatExceptionOfType(ExecutionException.class)
+                .isThrownBy(() -> result.get(5, TimeUnit.SECONDS)).withCause(failure);
+        if (lateStream) subscriber.getBody().toCompletableFuture().get(5, TimeUnit.SECONDS);
+        assertThat(closedBeforeDelivery).as("early cancellation can abort a valid JDK response").isFalse();
+        assertThat(cancelled).isTrue();
     }
 
     @Test

@@ -9,8 +9,11 @@ import kr.devslab.ssrfguard.core.UrlPolicy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -18,9 +21,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,13 +46,19 @@ class SsrfGuardedHttpClientRedirectTest {
 
     private HttpServer server;
     private String base;
-    private final List<String> pathsServed = new ArrayList<>();
+    private final HttpClient delegate = HttpClient.newBuilder()
+            .proxy(HttpClient.Builder.NO_PROXY)
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .build();
+    private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
+    private final List<String> pathsServed = new CopyOnWriteArrayList<>();
     private final AtomicReference<String> lastMethod = new AtomicReference<>();
     private final AtomicReference<String> lastAuthHeader = new AtomicReference<>();
 
     @BeforeEach
     void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.setExecutor(workers);
         server.createContext("/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             pathsServed.add(path);
@@ -56,12 +70,23 @@ class SsrfGuardedHttpClientRedirectTest {
                 case "/to-other-port" -> base.replace(portOf(base), "9") + "/end";
                 case "/to-self" -> "/to-self";
                 case "/hop" -> "/end";
+                case "/via" -> "/hop";
+                case "/bad-location" -> "http://[invalid";
                 default -> null;
             };
 
-            if (location != null) {
-                exchange.getResponseHeaders().add("Location", location);
+            if (path.startsWith("/status/")) {
+                int status = Integer.parseInt(path.substring("/status/".length()));
+                exchange.getResponseHeaders().add("Location", "/end");
+                byte[] body = "original".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(status, status == 304 ? -1 : body.length);
+                if (status != 304) exchange.getResponseBody().write(body);
+            } else if (path.equals("/no-location")) {
                 exchange.sendResponseHeaders(302, -1);
+            } else if (location != null) {
+                exchange.getResponseHeaders().add("Location", location);
+                exchange.sendResponseHeaders(302, 1);
+                exchange.getResponseBody().write(42);
             } else if (path.equals("/see-other")) {
                 exchange.getResponseHeaders().add("Location", "/end");
                 exchange.sendResponseHeaders(303, -1);
@@ -79,6 +104,8 @@ class SsrfGuardedHttpClientRedirectTest {
     @AfterEach
     void stopServer() {
         server.stop(0);
+        workers.close();
+        delegate.close();
     }
 
     private static String portOf(String url) {
@@ -99,19 +126,18 @@ class SsrfGuardedHttpClientRedirectTest {
     }
 
     private SsrfGuardedHttpClient client(UrlPolicy policy) {
-        return new SsrfGuardedHttpClient(
-                HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build(),
-                policy, false);
+        return new SsrfGuardedHttpClient(delegate, policy, false);
     }
 
     @Test
     void refuses_a_delegate_that_follows_redirects_itself() {
         // Accepting one would mean the JDK chases Location internally and this
         // wrapper never sees a hop — a guard that silently does nothing.
-        assertThatIllegalArgumentException().isThrownBy(() -> new SsrfGuardedHttpClient(
-                        HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build(),
-                        loopbackPolicy(), false))
-                .withMessageContaining("Redirect.NEVER");
+        try (var following = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()) {
+            assertThatIllegalArgumentException().isThrownBy(() ->
+                    new SsrfGuardedHttpClient(following, loopbackPolicy(), false))
+                    .withMessageContaining("Redirect.NEVER");
+        }
     }
 
     @Test
@@ -151,9 +177,7 @@ class SsrfGuardedHttpClientRedirectTest {
 
     @Test
     void gives_up_after_max_redirects() {
-        var client = new SsrfGuardedHttpClient(
-                HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build(),
-                loopbackPolicy(), false, 2);
+        var client = new SsrfGuardedHttpClient(delegate, loopbackPolicy(), false, 2);
 
         assertThatExceptionOfType(SsrfGuardException.class)
                 .isThrownBy(() -> client.send(
@@ -188,16 +212,118 @@ class SsrfGuardedHttpClientRedirectTest {
         assertThat(lastAuthHeader.get()).isEqualTo("Bearer sekrit");
     }
 
+    private <T> HttpResponse<T> send(boolean async, SsrfGuardedHttpClient client, String path,
+                                     HttpResponse.BodyHandler<T> handler) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create(base + path)).build();
+        if (!async) return client.send(request, handler);
+        try {
+            return client.sendAsync(request, handler).get(10, TimeUnit.SECONDS);
+        } catch (ExecutionException failure) {
+            if (failure.getCause() instanceof SsrfGuardException blocked) throw blocked;
+            throw failure;
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void only_fetch_redirect_statuses_are_followed(boolean async) throws Exception {
+        var client = client(loopbackPolicy());
+        for (int status : new int[]{300, 304, 305, 306, 399}) {
+            String path = "/status/" + status;
+            var response = send(async, client, path, HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(status);
+            assertThat(response.body()).isEqualTo(status == 304 ? "" : "original");
+            assertThat(pathsServed).containsExactly(path);
+            pathsServed.clear();
+        }
+        for (int status : new int[]{301, 302, 303, 307, 308}) {
+            String path = "/status/" + status;
+            var response = send(async, client, path, HttpResponse.BodyHandlers.ofString());
+            assertThat(response.body()).isEqualTo("done");
+            assertThat(pathsServed).containsExactly(path, "/end");
+            pathsServed.clear();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void only_the_final_response_reaches_a_streaming_handler(boolean async) throws Exception {
+        var statuses = new CopyOnWriteArrayList<Integer>();
+        var streams = new CopyOnWriteArrayList<InputStream>();
+        HttpResponse.BodyHandler<InputStream> handler = info -> {
+            statuses.add(info.statusCode());
+            return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofInputStream(), stream -> {
+                streams.add(stream);
+                return stream;
+            });
+        };
+        try {
+            var response = send(async, client(loopbackPolicy()), "/via", handler);
+            assertThat(new String(response.body().readAllBytes(), StandardCharsets.UTF_8)).isEqualTo("done");
+            assertThat(statuses).containsExactly(200);
+            assertThat(pathsServed).containsExactly("/via", "/hop", "/end");
+        } finally {
+            for (var stream : streams) stream.close();
+        }
+    }
+
     @Test
-    void maxRedirects_zero_hands_the_3xx_back_untouched() {
-        var client = new SsrfGuardedHttpClient(
-                HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build(),
-                loopbackPolicy(), false, 0);
+    void does_not_wait_for_an_unfinished_redirect_body() throws Exception {
+        var release = new CountDownLatch(1);
+        server.createContext("/unfinished", exchange -> {
+            try (exchange) {
+                exchange.getResponseHeaders().add("Location", "/end");
+                exchange.sendResponseHeaders(302, 0);
+                exchange.getResponseBody().flush();
+                release.await(15, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        try {
+            var result = send(true, client(loopbackPolicy()), "/unfinished", HttpResponse.BodyHandlers.ofString());
+            assertThat(result.body()).isEqualTo("done");
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void rejected_hops_never_run_the_callers_handler(boolean async) {
+        var statuses = new CopyOnWriteArrayList<Integer>();
+        var client = client(loopbackPolicy());
+        for (String path : List.of("/bad-location", "/to-other-port")) {
+            assertThatExceptionOfType(SsrfGuardException.class)
+                    .isThrownBy(() -> send(async, client, path, info -> {
+                        statuses.add(info.statusCode());
+                        return HttpResponse.BodySubscribers.discarding();
+                    }))
+                    .matches(e -> e.reason() == BlockReason.BLOCKED_REDIRECT);
+        }
+        assertThat(statuses).isEmpty();
+        assertThat(pathsServed).containsExactly("/bad-location", "/to-other-port");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void maxRedirects_zero_blocks_a_redirect_but_returns_a_response_without_location(boolean async)
+            throws Exception {
+        var client = new SsrfGuardedHttpClient(delegate, loopbackPolicy(), false, 0);
+        var statuses = new CopyOnWriteArrayList<Integer>();
+        HttpResponse.BodyHandler<Void> handler = info -> {
+            statuses.add(info.statusCode());
+            return HttpResponse.BodySubscribers.discarding();
+        };
 
         assertThatExceptionOfType(SsrfGuardException.class)
-                .isThrownBy(() -> client.send(
-                        HttpRequest.newBuilder(URI.create(base + "/hop")).build(),
-                        HttpResponse.BodyHandlers.ofString()))
+                .isThrownBy(() -> send(async, client, "/hop", handler))
+                .matches(e -> e.reason() == BlockReason.BLOCKED_REDIRECT)
                 .withMessageContaining("Too many redirects");
+        assertThat(statuses).isEmpty();
+        var result = send(async, client, "/no-location", handler);
+        assertThat(result.statusCode()).isEqualTo(302);
+        assertThat(statuses).containsExactly(302);
+        assertThat(pathsServed).containsExactly("/hop", "/no-location");
     }
 }

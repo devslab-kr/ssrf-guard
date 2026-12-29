@@ -5,6 +5,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Tags;
 
+import java.util.Locale;
+
 /**
  * Micrometer-backed {@link SsrfGuardMetrics}. Emits two counters:
  *
@@ -54,6 +56,6 @@ public final class MicrometerSsrfGuardMetrics implements SsrfGuardMetrics {
 
     /** {@code null}/empty schemes become {@code "unknown"} — Prometheus rejects empty values. */
     private static String tagSafe(String s) {
-        return (s == null || s.isEmpty()) ? "unknown" : s.toLowerCase();
+        return (s == null || s.isEmpty()) ? "unknown" : s.toLowerCase(Locale.ROOT);
     }
 }
