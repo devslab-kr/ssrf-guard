@@ -41,7 +41,7 @@ dependencies {
     jmh(project(":ssrf-guard-llm"))
 
     // Match the Jackson BOM used by the library under measurement.
-    jmh("com.fasterxml.jackson.core:jackson-databind")
+    jmh("tools.jackson.core:jackson-databind")
 }
 
 jmh {

@@ -29,7 +29,7 @@ open build/reports/jacoco/test/html/index.html
 
 ## 코드 스타일
 
-- Java 21, Spring Boot 3.5+ 관용구.
+- Java 21, Spring Boot 4.2 관용구.
 - Lombok 사용 (`@Data`, `@RequiredArgsConstructor`); 새 코드도 같은 스타일.
 - `-Xlint:all` + `-Werror` 활성. 경고는 fix해야지 suppress하지 말 것 — suppress가 필요하면 명확한 이유와 코멘트.
 - `-parameters` compile 플래그 on (AOP-readable parameter names). 끄지 말 것.

@@ -21,7 +21,7 @@ dependencies {
     // Jackson for parsing the JSON tool input. `api` so adapter modules pick
     // it up transitively — keeps Spring AI / LangChain4j adapters from
     // having to declare Jackson themselves.
-    api("com.fasterxml.jackson.core:jackson-databind")
+    api("tools.jackson.core:jackson-databind")
 
     compileOnly("org.projectlombok:lombok")
     annotationProcessor("org.projectlombok:lombok")

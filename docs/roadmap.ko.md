@@ -11,15 +11,11 @@
 
 ## 현재 상태
 
-- **배포:** `kr.devslab:ssrf-guard` **3.3.0** (Maven Central, 2026-08-09)
-- **출시 후보** 3.3.1에서 [IPv6 주소 분류](guides/security-model.ko.md)를 보강합니다.
-- **라인:** Spring Boot 3 단일 라인(`3.x.y`). 라이브러리 major가 Spring Boot
-  major를 따른다 — org
-  [버전 정책](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)
-- **모듈:** core, llm, HTTP 클라이언트 어댑터 6종(RestTemplate·RestClient·
+- Maven Central의 `3.3.1`은 Spring Boot 3.5용입니다. [IPv6 주소 분류](guides/security-model.ko.md) 개선을 포함합니다.
+- `main`의 `4.0.0-SNAPSHOT`은 Java 21과 Spring Boot 4.2를 대상으로 합니다. [버전 정책](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)에 따라 Boot 3과 4의 릴리스를 구분합니다.
+- **모듈:** core, llm, HTTP 클라이언트 어댑터 7종(RestTemplate·RestClient·
   WebClient·Feign·OkHttp·JdkHttp·HttpClient5), LLM 어댑터 2종(Spring AI·
   LangChain4j), 벤치마크
-- **테스트** 3.3.1 후보에서 254개
 - **데모:** [devslab-examples](https://github.com/devslab-kr/devslab-examples)에 8종
 
 ## 다음
@@ -75,5 +71,3 @@
 - **JS 자매의 기능 집합 따라가기.** `maxBytes`·`checkUrl`·정책 헬퍼는 아직 JS
   전용이다. JS 전용 기능이 있는 건 정합성 실패가 아니다. **양쪽에 다 있는데
   다르게 구현된 것**이 실패다.
-- **Spring Boot 4 라인** — 수요가 생기기 전까지. org 버전 정책상 그건 이름
-  변경이 아니라 `4.x.y` 라인이다.

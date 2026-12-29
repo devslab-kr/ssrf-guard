@@ -21,7 +21,7 @@ Registry O02
 [![codecov](https://codecov.io/gh/devslab-kr/ssrf-guard/branch/main/graph/badge.svg)](https://codecov.io/gh/devslab-kr/ssrf-guard)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21+-orange.svg)](https://openjdk.org/projects/jdk/21/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5+-green.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.x-green.svg)](https://spring.io/projects/spring-boot)
 
 📖 **[Documentation → ssrf-guard.devslab.kr](https://ssrf-guard.devslab.kr/)**
 
@@ -94,6 +94,8 @@ Auto-config picks it up — any `@Bean ToolCallback` gets wrapped via a `BeanPos
 By default only tool-input strings whose whole value is a URL are validated. Set `ssrf.guard.llm.scan-embedded=true` to also catch URLs buried mid-sentence (`"summarize http://169.254.169.254/ please"`) — the shape a prompt-injected instruction typically takes. See the [configuration guide](https://ssrf-guard.devslab.kr/guides/configuration/) for the trade-off.
 
 ## Install
+
+> The examples below use `3.3.1` from Maven Central for Spring Boot 3.5. `main` is developing `4.0.0-SNAPSHOT` for Java 21 and Spring Boot 4.2. Keep Boot 3 applications on the `3.x` line.
 
 ### Maven
 
@@ -230,10 +232,10 @@ guards), a runtime-agnostic guarded fetch for Cloudflare Workers / browsers
 (`guardedFetch`), and the LLM tool-input URL guard (`guardToolInputJson`) —
 the JS counterpart of `-llm` / `-springai` / `-langchain4j`.
 
-## Requirements
+## Requirements (3.3.1)
 
 - Java 21+
-- Spring Boot 3.5+ (for Spring-based modules)
+- Spring Boot 3.5.x (for Spring-based modules)
 - Spring AI 1.0+ (for the `springai` module)
 - Spring Cloud 2024.0+ (for the `feign` module)
 - Apache HttpClient 5 (pulled in transitively by `-httpclient5`, `-restclient`, `-resttemplate`)

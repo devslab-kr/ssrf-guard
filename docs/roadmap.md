@@ -11,15 +11,11 @@ model, not the same release train.
 
 ## Current state
 
-- **Published:** `kr.devslab:ssrf-guard` **3.3.0** (Maven Central, 2026-08-09)
-- **Candidate** 3.3.1 updates [IPv6 classification](guides/security-model.md).
-- **Line:** single Spring Boot 3 line (`3.x.y`); the library major tracks
-  the Spring Boot major, per the org's
-  [versioning policy](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)
-- **Modules:** core, llm, six HTTP-client adapters (RestTemplate,
+- Maven Central carries `3.3.1` for Spring Boot 3.5 with updated [IPv6 classification](guides/security-model.md).
+- `main` targets Java 21 and Spring Boot 4.2 as `4.0.0-SNAPSHOT`. The [versioning policy](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md) keeps Boot 3 and Boot 4 releases separate.
+- **Modules:** core, llm, seven HTTP-client adapters (RestTemplate,
   RestClient, WebClient, Feign, OkHttp, JdkHttp, HttpClient5), two LLM
   adapters (Spring AI, LangChain4j), plus benchmarks
-- **Suite** 254 tests in the 3.3.1 candidate
 - **Demos:** eight in [devslab-examples](https://github.com/devslab-kr/devslab-examples)
 
 ## Next
@@ -80,5 +76,3 @@ Not features, but things that should keep happening:
 - **Matching the JS sibling's feature set.** `maxBytes`, `checkUrl` and
   the policy helpers are JS-only so far. A JS-only feature is not a parity
   failure; a feature both sides have, implemented differently, is.
-- **A Spring Boot 4 line**, until there is demand. The org's versioning
-  policy makes that a `4.x.y` line, not a rename.

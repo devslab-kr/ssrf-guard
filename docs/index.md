@@ -85,7 +85,7 @@ WARN ssrf-guard: blocked DNS — all resolved IPs are private/loopback
 
 ## Quick install
 
-For Spring Boot 3.5+ with `RestClient`:
+For Spring Boot 3.5 and `RestClient`, use the published `3.3.1` release. The [installation guide](getting-started/installation.md) also covers the Boot 4 development line.
 
 ```xml
 <dependency>

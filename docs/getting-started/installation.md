@@ -1,9 +1,13 @@
 # Installation
 
-## Requirements
+The examples below use `3.3.1` from Maven Central for Spring Boot 3.5. `main` is developing `4.0.0-SNAPSHOT` for Java 21 and Spring Boot 4.2. Keep Boot 3 applications on the `3.x` line.
+
+When migrating to Boot 4, align all `ssrf-guard` modules and use the injected `RestClient.Builder`, `RestTemplateBuilder` or `WebClient.Builder`. DNS filtering with WebClient requires Reactor Netty and the guard-configured connector. The optional integrations target Spring Cloud 2026.0 and Spring AI 2.1.
+
+## Requirements (3.3.1)
 
 - **Java 21+**
-- **Spring Boot 3.5+** (for the Spring-based modules)
+- **Spring Boot 3.5.x** (for the Spring-based modules)
 - For Spring AI module: **Spring AI 1.0+**
 - For Feign module: **Spring Cloud 2024.0+**
 

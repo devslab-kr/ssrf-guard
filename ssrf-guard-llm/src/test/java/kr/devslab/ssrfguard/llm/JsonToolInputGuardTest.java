@@ -41,6 +41,13 @@ class JsonToolInputGuardTest {
     }
 
     @Test
+    void still_checks_the_first_json_value_when_a_tool_accepts_trailing_input() {
+        var guard = new JsonToolInputGuard(policy(List.of("api.example.com")));
+        String first = "{\"url\":\"https://other.invalid/\"}";
+        assertThat(guard.checkOrFormatError(first + " {}")).contains("ssrf_blocked");
+    }
+
+    @Test
     void allows_input_without_urls() {
         var guard = new JsonToolInputGuard(policy(List.of("api.example.com")));
         assertThat(guard.checkOrFormatError("{\"query\":\"weather today\",\"limit\":5}")).isNull();
@@ -61,7 +68,7 @@ class JsonToolInputGuardTest {
                 .contains("\"error\":\"ssrf_blocked\"")
                 .contains("\"reason\":\"blocked_ip_literal\"")
                 .contains("\"url\":\"http://169.254.169.254/latest/meta-data/\"")
-                .contains("\"guidance\":");
+                .containsSubsequence("\"error\":", "\"reason\":", "\"url\":", "\"message\":", "\"guidance\":");
     }
 
     @Test

@@ -5,7 +5,7 @@ import kr.devslab.ssrfguard.core.SsrfGuardException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.client.RestTemplate;
 
@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
         "ssrf.guard.enabled=true",
         "ssrf.guard.exact-hosts=api.example.com"
 })
+@SuppressWarnings("removal") // This adapter explicitly supports the legacy API.
 class SsrfGuardRestTemplateAutoConfigurationTest {
 
     @Autowired RestTemplateBuilder builder;

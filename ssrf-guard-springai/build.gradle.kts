@@ -14,18 +14,13 @@ base {
 }
 
 dependencies {
-    // ssrf-guard-llm carries the framework-agnostic JSON walking + URL
-    // validation logic (extracted in v3.1). Jackson follows transitively
-    // through -llm's `api` dep — this module no longer declares Jackson
-    // directly. Behaviour for v3.0.x consumers is unchanged because the
-    // public Spring AI types (`SsrfGuardedToolCallback`, the auto-config,
-    // `SsrfGuardedToolCallbacks`) keep the same signatures.
+    // Share the Jackson 3 input guard across adapters.
     api(project(":ssrf-guard-llm"))
     api("org.springframework.boot:spring-boot-autoconfigure")
 
-    // Spring AI Tool API — 1.0 stable. spring-ai-core was renamed to
-    // spring-ai-model where @Tool / ToolCallback / ToolDefinition live.
-    compileOnly("org.springframework.ai:spring-ai-model:1.0.7")
+    // Spring AI remains optional for applications using other adapters.
+    val springAiVersion = "2.1.1"
+    compileOnly("org.springframework.ai:spring-ai-model:$springAiVersion")
 
     compileOnly("io.micrometer:micrometer-core")
     compileOnly("org.projectlombok:lombok")
@@ -34,9 +29,8 @@ dependencies {
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.ai:spring-ai-model:1.0.7")
-    testImplementation("org.springframework.ai:spring-ai-client-chat:1.0.7")
-    testImplementation("com.fasterxml.jackson.core:jackson-databind")
+    testImplementation("org.springframework.ai:spring-ai-model:$springAiVersion")
+    testImplementation("org.springframework.ai:spring-ai-client-chat:$springAiVersion")
     testImplementation("io.micrometer:micrometer-core")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

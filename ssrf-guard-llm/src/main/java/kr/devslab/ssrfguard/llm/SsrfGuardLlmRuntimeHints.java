@@ -8,7 +8,7 @@ import org.springframework.aot.hint.RuntimeHintsRegistrar;
 /**
  * GraalVM native-image hints for {@code ssrf-guard-llm}.
  *
- * <p>What Spring Boot 3 AOT already handles automatically, and we therefore
+ * <p>What Spring Boot AOT already handles automatically, and we therefore
  * do <b>not</b> repeat here:
  *
  * <ul>
@@ -49,13 +49,13 @@ public final class SsrfGuardLlmRuntimeHints implements RuntimeHintsRegistrar {
         hints.reflection().registerType(SsrfBlockPayload.class,
                 MemberCategory.INVOKE_PUBLIC_METHODS,
                 MemberCategory.INVOKE_PUBLIC_CONSTRUCTORS,
-                MemberCategory.DECLARED_FIELDS);
+                MemberCategory.ACCESS_DECLARED_FIELDS);
 
         // Enum reflection — Jackson reads enum constants via reflection.
         // PUBLIC_FIELDS + INVOKE_PUBLIC_METHODS covers the standard enum
         // surface (name(), values(), the constants themselves).
         hints.reflection().registerType(BlockReason.class,
-                MemberCategory.PUBLIC_FIELDS,
+                MemberCategory.ACCESS_PUBLIC_FIELDS,
                 MemberCategory.INVOKE_PUBLIC_METHODS,
                 MemberCategory.INVOKE_DECLARED_METHODS);
     }

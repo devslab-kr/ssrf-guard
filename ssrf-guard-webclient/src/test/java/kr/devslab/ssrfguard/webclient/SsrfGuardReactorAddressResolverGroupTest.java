@@ -1,6 +1,7 @@
 package kr.devslab.ssrfguard.webclient;
 
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.MultiThreadIoEventLoopGroup;
+import io.netty.channel.nio.NioIoHandler;
 import io.netty.resolver.AbstractAddressResolver;
 import io.netty.resolver.AddressResolver;
 import io.netty.resolver.AddressResolverGroup;
@@ -28,11 +29,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SsrfGuardReactorAddressResolverGroupTest {
 
-    private static NioEventLoopGroup eventLoop;
+    private static MultiThreadIoEventLoopGroup eventLoop;
 
     @BeforeAll
     static void startEventLoop() {
-        eventLoop = new NioEventLoopGroup(1);
+        eventLoop = new MultiThreadIoEventLoopGroup(1, NioIoHandler.newFactory());
     }
 
     @AfterAll

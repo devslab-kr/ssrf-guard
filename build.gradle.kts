@@ -20,10 +20,9 @@ subprojects {
     pluginManager.withPlugin("io.spring.dependency-management") {
         configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {
             imports {
-                mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.16")
-                mavenBom("org.springframework.cloud:spring-cloud-dependencies:2025.0.3")
+                mavenBom("org.springframework.boot:spring-boot-dependencies:4.2.1")
+                mavenBom("org.springframework.cloud:spring-cloud-dependencies:2026.0.1")
                 mavenBom("com.fasterxml.jackson:jackson-bom:2.21.10")
-                mavenBom("org.apache.logging.log4j:log4j-bom:2.25.6")
             }
             dependencies {
                 // Match the HttpCore line declared by the HttpClient parent.

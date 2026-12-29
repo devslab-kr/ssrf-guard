@@ -1,4 +1,4 @@
-// ssrf-guard-restclient — Spring RestClient (Spring 6.1+) interceptor +
+// ssrf-guard-restclient — Spring RestClient interceptor +
 // auto-config. Wraps the autoconfigured RestClient.Builder so every
 // RestClient the consumer builds inherits the SSRF policy.
 
@@ -16,8 +16,8 @@ dependencies {
     // starter logging bridge would otherwise bring its older transitive API.
     runtimeOnly("org.apache.logging.log4j:log4j-api")
 
-    // RestClient lives in spring-web — required at runtime.
-    compileOnly("org.springframework.boot:spring-boot-starter-web")
+    // Boot 4 separates the client builder and its customizers from MVC.
+    api("org.springframework.boot:spring-boot-restclient")
 
     // Micrometer — compileOnly so the dep stays opt-in. Used at runtime via
     // ObjectProvider<MeterRegistry>: when consumers have actuator on the
@@ -30,7 +30,7 @@ dependencies {
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-web")
+    testImplementation("org.springframework.boot:spring-boot-starter-restclient")
     testImplementation("io.micrometer:micrometer-core")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

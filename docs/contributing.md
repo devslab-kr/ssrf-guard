@@ -29,7 +29,7 @@ open build/reports/jacoco/test/html/index.html
 
 ## Code style
 
-- Java 21, Spring Boot 3.5+ idioms.
+- Java 21, Spring Boot 4.2 idioms.
 - Lombok is used (`@Data`, `@RequiredArgsConstructor`); keep new code consistent.
 - `-Xlint:all` + `-Werror` is enabled — fix warnings, don't suppress them unless there's a clear reason and a comment explaining why.
 - The `-parameters` compile flag is on for AOP-readable parameter names. Don't disable it.
