@@ -44,7 +44,7 @@ ssrf:
 
 | 속성 | 기본값 | 비고 |
 |---|---|---|
-| `ssrf.guard.block-private-networks` | `true` | `true`면 DNS resolver가 반환하는 모든 IP가 public routable — loopback, RFC-1918, link-local, CGNAT, multicast, broadcast, IPv6 ULA 모두 차단. 전체 목록은 [보안 모델](security-model.md#block-private-networks가-차단하는-것) 참고. |
+| `ssrf.guard.block-private-networks` | `true` | DNS 검사에서 사설·로컬 주소와 로컬 변환용 대역을 차단합니다. 검사하는 대역과 어댑터별 동작은 [보안 모델](security-model.md#block-private-networks)을 참고하세요. |
 
 internal 호출이 의도적으로 필요할 때만 끄기 (예: private subnet의 서비스 간 통신). 실수로 SSRF를 재활성화시키는 가장 흔한 config knob — 변경마다 review.
 

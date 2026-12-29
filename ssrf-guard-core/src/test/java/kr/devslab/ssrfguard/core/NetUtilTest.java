@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;
@@ -105,6 +106,66 @@ class NetUtilTest {
     @Nested
     @DisplayName("isPrivateOrLocal — IPv6 classification incl. IPv4-mapped bypass")
     class PrivateIpv6 {
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "64:ff9b::10.0.0.5",
+                "0064:FF9B:0000:0000:0000:0000:7F00:0001",
+                "64:ff9b::6440:0", "64:ff9b::647f:ffff", // CGNAT boundaries
+                "64:ff9b::", "64:ff9b::ffff:ffff",
+                "64:ff9b::e000:1", "64:ff9b::efff:ffff", // embedded multicast
+                "::7f00:1", "0:0:0:0:0:0:AC1F:FFFF", "::192.168.0.1",
+                "::", "2002:ac10:0::1", "2002:e000:1::"
+        })
+        void applies_ipv4_policy_to_embedded_addresses(String ip) throws Exception {
+            assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip))).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "64:ff9b:1::",
+                "64:ff9b:1:c0a8:1:200::", // RFC 6052 /48 with a reserved octet inside the IPv4 field
+                "64:ff9b:1:1234:5678:9abc:808:808", // a more-specific /96 with a public tail
+                "0064:FF9B:0001:FFFF:FFFF:FFFF:FFFF:FFFF"
+        })
+        void blocks_all_local_use_translation_addresses(String ip) throws Exception {
+            assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip))).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "2001:0:808:808:8000:abcd:f5ff:fffa", // private client
+                "2001:0000:0808:0808:0000:1234:80FF:FFFE", // loopback client
+                "2001:0:c0a8:1::fefe:fefe" // private server, public client
+        })
+        void blocks_teredo_if_either_endpoint_is_private(String ip) throws Exception {
+            assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip))).isTrue();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+                "64:ff9b::8.8.8.8", "64:ff9b::643f:ffff", "64:ff9b::6480:0",
+                "64:ff9b:0:0:0:1:7f00:1", // outside the well-known /96
+                "64:ff9b:0:ffff:ffff:ffff:ffff:ffff", "64:ff9b:2::", // adjacent to local-use
+                "2001:0:808:808:8000:1234:fefe:fefe",
+                "2001:0:808:808:8000:1234:7ffe:fffe", // public after decoding
+                "2001:1::", "::808:808", "::1:7f00:1", "::ffff:8.8.8.8",
+                "2002:808:808::1", "2606:4700:4700::7f00:1"
+        })
+        void preserves_public_endpoints_and_adjacent_prefixes(String ip) throws Exception {
+            assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip))).isFalse();
+        }
+
+        @ParameterizedTest
+        @CsvSource({"10.0.0.5, true", "224.0.0.1, true", "8.8.8.8, false"})
+        void classifies_mapped_ipv6_without_jdk_ipv4_conversion(String ip, boolean blocked) throws Exception {
+            // getByName normally returns Inet4Address for a mapped literal.
+            byte[] raw = new byte[16];
+            raw[10] = raw[11] = (byte) 0xff;
+            System.arraycopy(InetAddress.getByName(ip).getAddress(), 0, raw, 12, 4);
+            Inet6Address mapped = Inet6Address.getByAddress(null, raw, -1);
+            assertThat(NetUtil.isPrivateOrLocal(mapped)).isEqualTo(blocked);
+        }
 
         @Test
         void loopback() throws Exception {

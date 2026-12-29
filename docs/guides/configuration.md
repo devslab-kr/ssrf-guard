@@ -44,7 +44,7 @@ ssrf:
 
 | Property | Default | Notes |
 |---|---|---|
-| `ssrf.guard.block-private-networks` | `true` | When `true`, every IP the DNS resolver returns must be publicly routable — loopback, RFC-1918, link-local, CGNAT, multicast, broadcast, IPv6 ULA all blocked. See [Security model](security-model.md#what-block-private-networks-blocks) for the full list. |
+| `ssrf.guard.block-private-networks` | `true` | DNS checks block private and local addresses, including local-use translation space. See the [security model](security-model.md#what-block-private-networks-blocks) for the ranges and adapter behavior. |
 
 Turn off only if you intentionally need internal calls (e.g., service-to-service over a private subnet). It's the single most common config knob to accidentally re-enable SSRF — review every change that flips it.
 

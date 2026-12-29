@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.URI;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -85,7 +86,7 @@ public final class UrlPolicy {
                     "URL must not contain userinfo (user:pass@) — blocked as a known SSRF bypass vector");
         }
 
-        if (scheme == null || !allowedSchemes.contains(scheme.toLowerCase())) {
+        if (scheme == null || !allowedSchemes.contains(scheme.toLowerCase(Locale.ROOT))) {
             reject(BlockReason.BLOCKED_SCHEME, scheme, host, "Blocked scheme: " + scheme);
         }
 
@@ -124,7 +125,7 @@ public final class UrlPolicy {
         if (in == null) return Set.of();
         java.util.Set<String> out = new java.util.HashSet<>(in.size());
         for (String s : in) {
-            if (s != null) out.add(s.toLowerCase());
+            if (s != null) out.add(s.toLowerCase(Locale.ROOT));
         }
         return Set.copyOf(out);
     }

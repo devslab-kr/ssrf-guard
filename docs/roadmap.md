@@ -12,13 +12,14 @@ model, not the same release train.
 ## Current state
 
 - **Published:** `kr.devslab:ssrf-guard` **3.3.0** (Maven Central, 2026-08-09)
+- **Candidate** 3.3.1 updates [IPv6 classification](guides/security-model.md).
 - **Line:** single Spring Boot 3 line (`3.x.y`); the library major tracks
   the Spring Boot major, per the org's
   [versioning policy](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)
 - **Modules:** core, llm, six HTTP-client adapters (RestTemplate,
   RestClient, WebClient, Feign, OkHttp, JdkHttp, HttpClient5), two LLM
   adapters (Spring AI, LangChain4j), plus benchmarks
-- **Suite:** 239 tests, green as of 2026-08-09
+- **Suite** 254 tests in the 3.3.1 candidate
 - **Demos:** eight in [devslab-examples](https://github.com/devslab-kr/devslab-examples)
 
 ## Next

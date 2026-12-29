@@ -44,6 +44,20 @@ ssrf-guard는 4개의 독립적인 게이트로, 각각 다른 SSRF 우회를 �
 - **Any-local**: `0.0.0.0`, `::`
 - **Broadcast**: `255.255.255.255`
 
+IPv4-mapped, IPv4-compatible, 6to4와 표준 NAT64 대역 `64:ff9b::/96`에
+포함된 IPv4 주소에도 같은 검사를 적용합니다. Teredo에서는 서버와 복원한
+클라이언트 주소가 모두 IPv4 검사를 통과해야 합니다.
+
+사설망 차단 정책에서는 로컬 변환용 `64:ff9b:1::/48` 전체를 거부합니다.
+[RFC 8215 §5](https://www.rfc-editor.org/rfc/rfc8215.html#section-5)에 따라
+이 대역에서는 여러 변환 방식을 사용할 수 있어 마지막 32비트로 IPv4 목적지를
+판단할 수 없습니다. 이 보수적인 정책 때문에 로컬 변환기를 통해 공개 서비스로
+향하는 정상 요청도 차단될 수 있습니다.
+
+JDK 래퍼는 DNS 응답 중 하나라도 차단 대상이면 요청을 거부합니다. Apache
+HttpClient, OkHttp와 Reactor의 다중 주소 조회는 허용된 후보만 남기고 결과가
+비면 거부합니다. URL 정책만 적용하면 DNS 조회를 하지 않습니다.
+
 Java 내장 `InetAddress.isSiteLocalAddress()`는 CGNAT, benchmark range, IPv6 카테고리 대부분을 놓치므로 `NetUtil.isPrivateOrLocal()`을 직접 작성해서 모두 커버.
 
 ## ssrf-guard가 **하지 않는** 것

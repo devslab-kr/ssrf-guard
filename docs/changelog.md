@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [3.3.1] — IPv6 address classification and JDK HTTP redirects
+
+### Security
+
+- Recheck embedded IPv4 addresses in well-known NAT64 and IPv4-compatible
+  addresses and both endpoints in Teredo. The local-use translation prefix
+  is blocked as a whole, including translations to public destinations.
+  Embedded multicast addresses now follow the same policy as ordinary IPv4.
+
+### Fixed
+
+- The JDK HTTP wrapper passes only the final response to the caller's
+  body handler. It closes intermediate streams without waiting for the
+  response body to finish, including on rejected hops.
+- Only 301, 302, 303, 307 and 308 with a nonblank Location trigger a JDK
+  HTTP redirect. The documentation now describes the existing
+  `BLOCKED_REDIRECT` error when `maxRedirects` is zero.
+- Hostnames, schemes and scheme metric tags now use locale-independent
+  case conversion.
+
 ## [3.3.0] — Redirect-hop parity and scanner scheme coverage
 
 ### Security

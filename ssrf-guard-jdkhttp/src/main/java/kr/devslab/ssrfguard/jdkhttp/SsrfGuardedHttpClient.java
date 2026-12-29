@@ -6,15 +6,21 @@ import kr.devslab.ssrfguard.core.RedirectGuard;
 import kr.devslab.ssrfguard.core.SsrfGuardException;
 import kr.devslab.ssrfguard.core.UrlPolicy;
 
+import java.io.Closeable;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * Wraps a JDK {@link HttpClient} so every outbound request is validated
@@ -46,10 +52,11 @@ import java.util.concurrent.CompletableFuture;
  * re-validated through {@link RedirectGuard}, the same seam the other
  * adapters use.
  *
- * <p>Semantics follow the fetch specification, matching the JS sibling:
- * {@code 303} (and {@code 301}/{@code 302} on {@code POST}) downgrade to
- * {@code GET} and drop the body, and credential headers are stripped when a
- * hop crosses an origin. {@code maxRedirects} bounds the chain.
+ * <p>Only 301, 302, 303, 307 and 308 with a nonblank Location are
+ * redirects. A 303 changes methods other than GET and HEAD to GET.
+ * A 301 or 302 changes POST to GET. The body is dropped on these
+ * changes, and credential headers are stripped across origins.
+ * The caller's body handler receives only the final response.
  *
  * <h2>What's NOT closed by this wrapper</h2>
  * The JDK client uses {@code InetAddress.getAllByName} internally; we don't
@@ -80,8 +87,10 @@ public final class SsrfGuardedHttpClient {
     }
 
     /**
-     * @param maxRedirects hops to follow before giving up. {@code 0} refuses
-     *                     to follow any redirect and hands the 3xx back.
+     * @param maxRedirects number of hops allowed. With {@code 0}, a redirect
+     *                     with a nonblank Location fails with
+     *                     {@link BlockReason#BLOCKED_REDIRECT}. A missing or
+     *                     blank Location leaves the response unchanged.
      */
     public SsrfGuardedHttpClient(HttpClient delegate, UrlPolicy policy, boolean blockPrivateNetworks,
                                  int maxRedirects) {
@@ -110,7 +119,10 @@ public final class SsrfGuardedHttpClient {
         HttpRequest current = request;
         for (int hop = 0; ; hop++) {
             guard(current);
-            HttpResponse<T> response = delegate.send(current, handler);
+            HttpResponse<T> response;
+            try (var body = new HopHandler<>(handler)) {
+                response = delegate.send(current, body);
+            }
             HttpRequest next = nextHop(current, response, hop);
             if (next == null) return response;
             current = next;
@@ -118,22 +130,7 @@ public final class SsrfGuardedHttpClient {
     }
 
     public <T> CompletableFuture<HttpResponse<T>> sendAsync(HttpRequest request, HttpResponse.BodyHandler<T> handler) {
-        try {
-            guard(request);
-        } catch (SsrfGuardException e) {
-            return CompletableFuture.failedFuture(e);
-        }
-        return delegate.sendAsync(request, handler)
-                .thenCompose(response -> {
-                    HttpRequest next;
-                    try {
-                        next = nextHop(request, response, 0);
-                    } catch (SsrfGuardException e) {
-                        return CompletableFuture.failedFuture(e);
-                    }
-                    if (next == null) return CompletableFuture.completedFuture(response);
-                    return sendAsyncFrom(next, handler, 1);
-                });
+        return sendAsyncFrom(request, handler, 0);
     }
 
     private <T> CompletableFuture<HttpResponse<T>> sendAsyncFrom(HttpRequest request,
@@ -144,7 +141,15 @@ public final class SsrfGuardedHttpClient {
         } catch (SsrfGuardException e) {
             return CompletableFuture.failedFuture(e);
         }
-        return delegate.sendAsync(request, handler)
+        var body = new HopHandler<>(handler);
+        return delegate.sendAsync(request, body)
+                .whenComplete((response, failure) -> {
+                    try {
+                        body.close();
+                    } catch (IOException e) {
+                        throw new CompletionException(e);
+                    }
+                })
                 .thenCompose(response -> {
                     HttpRequest next;
                     try {
@@ -157,6 +162,62 @@ public final class SsrfGuardedHttpClient {
                 });
     }
 
+    private static Optional<String> redirectLocation(int status, HttpHeaders headers) {
+        return switch (status) {
+            case 301, 302, 303, 307, 308 -> headers.firstValue("location").filter(s -> !s.isBlank());
+            default -> Optional.empty();
+        };
+    }
+
+    // Closing in the subscriber's mapper can abort the JDK exchange before it
+    // delivers the response. Keep the intermediate stream until send completes,
+    // then close it before validating or following the hop. Never drain it.
+    private static final class HopHandler<T> implements HttpResponse.BodyHandler<T>, Closeable {
+        private final HttpResponse.BodyHandler<T> handler;
+        private InputStream intermediate;
+        private boolean closed;
+
+        HopHandler(HttpResponse.BodyHandler<T> handler) {
+            this.handler = Objects.requireNonNull(handler);
+        }
+
+        @Override
+        public HttpResponse.BodySubscriber<T> apply(HttpResponse.ResponseInfo info) {
+            if (redirectLocation(info.statusCode(), info.headers()).isEmpty()) {
+                return handler.apply(info);
+            }
+            return HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofInputStream(), this::capture);
+        }
+
+        private T capture(InputStream stream) {
+            synchronized (this) {
+                if (!closed) {
+                    intermediate = stream;
+                    return null;
+                }
+            }
+            // Cancellation or interruption can finish the exchange before
+            // the subscriber delivers its stream.
+            try {
+                stream.close();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return null;
+        }
+
+        @Override
+        public void close() throws IOException {
+            InputStream stream;
+            synchronized (this) {
+                closed = true;
+                stream = intermediate;
+                intermediate = null;
+            }
+            if (stream != null) stream.close();
+        }
+    }
+
     /**
      * Build the next hop's request, or {@code null} when the response is not
      * a redirect this client should follow. Every hop passes the full policy
@@ -166,12 +227,8 @@ public final class SsrfGuardedHttpClient {
      */
     private HttpRequest nextHop(HttpRequest current, HttpResponse<?> response, int hop) {
         int status = response.statusCode();
-        if (status < 300 || status >= 400 || status == 304) return null;
-
-        Optional<String> location = response.headers().firstValue("location");
-        // A 3xx with no Location is not a redirect anyone can follow — hand it
-        // back rather than inventing a target.
-        if (location.isEmpty() || location.get().isBlank()) return null;
+        Optional<String> location = redirectLocation(status, response.headers());
+        if (location.isEmpty()) return null;
 
         if (hop >= maxRedirects) {
             throw new SsrfGuardException(BlockReason.BLOCKED_REDIRECT, current.uri().getScheme(),

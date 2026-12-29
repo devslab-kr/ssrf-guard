@@ -5,11 +5,14 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +39,29 @@ class UrlPolicyTest {
                 true,
                 metrics
         );
+    }
+
+    @Test
+    @ResourceLock(Resources.LOCALE)
+    void protocol_names_hosts_and_metric_tags_are_locale_independent() {
+        Locale previous = Locale.getDefault();
+        Locale display = Locale.getDefault(Locale.Category.DISPLAY);
+        Locale format = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            var hosts = new HostPolicy(List.of("API.example."), List.of("images.example"));
+            assertThat(hosts.allows("api.example")).isTrue();
+            assertThat(hosts.allows("cdn.IMAGES.example.")).isTrue();
+            assertThat(hosts.allows("badIMAGES.example")).isFalse();
+            var p = new UrlPolicy(Set.of("IMAP"), Set.of(-1), hosts, true, true, metrics);
+            assertThat(p.allowedSchemes()).containsExactly("imap");
+            p.validate(URI.create("IMAP://api.example/"));
+            assertThat(registry.counter("ssrf_guard_allowed_total", "scheme", "imap").count()).isEqualTo(1);
+        } finally {
+            Locale.setDefault(previous);
+            Locale.setDefault(Locale.Category.DISPLAY, display);
+            Locale.setDefault(Locale.Category.FORMAT, format);
+        }
     }
 
     @Test
