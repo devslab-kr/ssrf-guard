@@ -14,6 +14,27 @@ allprojects {
     version = rootVersion
 }
 
+// Keep the published modules and JMH on one dependency set. Downstream
+// applications may still manage their own versions through a Spring BOM.
+subprojects {
+    pluginManager.withPlugin("io.spring.dependency-management") {
+        configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {
+            imports {
+                mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.16")
+                mavenBom("org.springframework.cloud:spring-cloud-dependencies:2025.0.3")
+                mavenBom("com.fasterxml.jackson:jackson-bom:2.21.10")
+                mavenBom("org.apache.logging.log4j:log4j-bom:2.25.6")
+            }
+            dependencies {
+                // Match the HttpCore line declared by the HttpClient parent.
+                dependency("org.apache.httpcomponents.client5:httpclient5:5.6.6")
+                dependency("org.apache.httpcomponents.core5:httpcore5:5.4.4")
+                dependency("org.apache.httpcomponents.core5:httpcore5-h2:5.4.4")
+            }
+        }
+    }
+}
+
 // Configuration shared across publishable subprojects. The benchmarks module
 // is intentionally excluded — it has no publish target, JMH-generated source
 // trips `-Werror`, and there are no tests so the jacoco wiring would fail.
@@ -59,15 +80,6 @@ configure(subprojects.filter { it.name != "ssrf-guard-benchmarks" }) {
             addBooleanOption("Xdoclint:none", true)
             addBooleanOption("html5", true)
             locale = "en_US"
-        }
-    }
-
-    configure<io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension> {
-        imports {
-            mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.6")
-            // Spring Cloud BOM — pins feign-core / spring-cloud-openfeign for
-            // the feign module. Aligned with Spring Boot 3.5.x.
-            mavenBom("org.springframework.cloud:spring-cloud-dependencies:2024.0.0")
         }
     }
 

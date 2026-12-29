@@ -57,7 +57,8 @@ for (const [relativePath, expected] of Object.entries(assets)) {
 for (const relativePath of ['README.md', 'README.ko.md']) {
   try {
     const content = await text(relativePath);
-    if (!content.includes('.github/assets/readme-header.png') || !content.includes(guide) || !content.includes('Registry O02')) {
+    const banner = content.match(/<a\s+href="([^"]+)">\s*<img\s+src="\.github\/assets\/readme-header\.png"/);
+    if (banner?.[1] !== guide || !content.includes('Registry O02')) {
       fail(`${relativePath} must carry the O02 header, guide, and registry ID`);
     }
   } catch {

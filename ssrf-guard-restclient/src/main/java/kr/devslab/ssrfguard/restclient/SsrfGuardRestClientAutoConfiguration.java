@@ -100,8 +100,8 @@ public class SsrfGuardRestClientAutoConfiguration {
     HttpComponentsClientHttpRequestFactory ssrfHttpRequestFactory(CloseableHttpClient httpClient,
                                                                   SsrfGuardProperties props) {
         var f = new HttpComponentsClientHttpRequestFactory(httpClient);
-        f.setConnectTimeout((int) props.getConnectTimeout().toMillis());
-        f.setReadTimeout((int) props.getReadTimeout().toMillis());
+        // The connection manager owns the connect timeout in HttpClient 5.
+        f.setReadTimeout(props.getReadTimeout());
         return f;
     }
 
