@@ -9,11 +9,6 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         mavenCentral()
-        // Spring milestone repo — Spring AI 1.0 stable releases live in
-        // mavenCentral, but 1.0.0-M / 1.1.0-M milestones land here first.
-        // Pinned in resolution scope so the springai module can compile
-        // against the latest pre-release without leaking to consumers.
-        maven { url = uri("https://repo.spring.io/milestone") }
     }
 }
 

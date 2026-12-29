@@ -10,7 +10,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.web.client.RestTemplateCustomizer;
+import org.springframework.boot.restclient.RestTemplateCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.web.client.RestTemplate;
@@ -43,13 +43,15 @@ import kr.devslab.ssrfguard.restclient.SsrfGuardRestClientAutoConfiguration;
         SsrfGuardHttpClient5AutoConfiguration.class,
         SsrfGuardRestClientAutoConfiguration.class
 })
-@ConditionalOnClass(RestTemplate.class)
+@ConditionalOnClass(name = "org.springframework.web.client.RestTemplate")
 @EnableConfigurationProperties(SsrfGuardProperties.class)
 @ConditionalOnProperty(prefix = "ssrf.guard", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class SsrfGuardRestTemplateAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(name = "ssrfRestTemplateCustomizer")
+    // Keep enforcing the guard for existing RestTemplate users on Boot 4.
+    @SuppressWarnings("removal")
     RestTemplateCustomizer ssrfRestTemplateCustomizer(
             HttpComponentsClientHttpRequestFactory factory,
             SsrfGuardClientHttpRequestInterceptor interceptor,

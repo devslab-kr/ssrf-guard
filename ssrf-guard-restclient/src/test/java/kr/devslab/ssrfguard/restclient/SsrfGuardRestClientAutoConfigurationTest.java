@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.web.client.RestClientCustomizer;
+import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.client.HttpComponentsClientHttpRequestFactory;
 import org.springframework.test.context.TestPropertySource;
@@ -45,7 +45,7 @@ class SsrfGuardRestClientAutoConfigurationTest {
 
     @Test
     void rest_client_customizer_is_registered_by_name() {
-        // Spring Boot 3.5 already auto-registers a generic httpMessageConvertersRestClientCustomizer,
+        // Spring Boot already auto-registers a generic httpMessageConvertersRestClientCustomizer,
         // so we look up ours specifically by bean name.
         assertThat(ctx.containsBean("ssrfRestClientCustomizer")).isTrue();
         RestClientCustomizer ours = (RestClientCustomizer) ctx.getBean("ssrfRestClientCustomizer");

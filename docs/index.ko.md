@@ -85,7 +85,7 @@ WARN ssrf-guard: blocked DNS — all resolved IPs are private/loopback
 
 ## 빠른 설치
 
-Spring Boot 3.5+ + `RestClient`:
+Spring Boot 3.5와 `RestClient`를 쓰는 프로젝트는 배포된 `3.3.1`을 사용합니다. [설치 안내](getting-started/installation.ko.md)에서 Boot 4 개발 버전과의 차이를 확인하세요.
 
 ```xml
 <dependency>

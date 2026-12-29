@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>Activated when:
  * <ul>
  *   <li>{@link ToolCallback} is on the classpath (i.e. consumer pulls in
- *       Spring AI 1.0+).</li>
+ *       Spring AI 2.1).</li>
  *   <li>{@code ssrf.guard.enabled=true} (default).</li>
  *   <li>{@code ssrf.guard.springai.wrap-tool-callbacks=true} (default true) —
  *       set false to opt out of automatic bean-post-processor wrapping

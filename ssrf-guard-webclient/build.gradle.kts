@@ -1,10 +1,7 @@
 // ssrf-guard-webclient — Spring WebFlux WebClient support.
 // Adds an ExchangeFilterFunction that validates each request's URI before the
-// reactive pipeline emits it to the network. Pairs with reactor-netty's
-// own resolver — we run the URL-level check; the DNS-time private-IP check
-// lives in the JDK's default resolver pathway (recorded as a follow-up:
-// reactor-netty supports custom HostnameResolverSupplier, but the surface
-// area is larger and orthogonal to the SSRF check itself).
+// reactive pipeline emits it to the network. When Reactor Netty is present,
+// the guard also provides a connector with a filtering DNS resolver.
 
 base {
     archivesName.set("ssrf-guard-webclient")
@@ -14,8 +11,9 @@ dependencies {
     api(project(":ssrf-guard-core"))
     api("org.springframework.boot:spring-boot-autoconfigure")
 
-    // WebFlux for WebClient.
-    compileOnly("org.springframework.boot:spring-boot-starter-webflux")
+    // Include the Boot 4 builder customizer without forcing a transport.
+    api("org.springframework.boot:spring-boot-webclient")
+    compileOnly("io.projectreactor.netty:reactor-netty-http")
 
     compileOnly("io.micrometer:micrometer-core")
     compileOnly("org.projectlombok:lombok")
@@ -24,7 +22,7 @@ dependencies {
     compileOnly("com.google.code.findbugs:jsr305:3.0.2")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-webflux")
+    testImplementation("org.springframework.boot:spring-boot-starter-webclient")
     testImplementation("io.micrometer:micrometer-core")
     testImplementation("io.projectreactor:reactor-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

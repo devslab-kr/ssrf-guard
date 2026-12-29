@@ -1,12 +1,19 @@
 package kr.devslab.ssrfguard.webclient;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
+import kr.devslab.ssrfguard.core.SsrfGuardException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,8 +44,20 @@ class SsrfGuardWebClientAutoConfigurationTest {
     }
 
     @Test
-    void builder_is_available() {
-        assertThat(webClientBuilder.build()).isNotNull();
+    void boot_builder_enforces_policy_before_the_exchange() {
+        var exchanges = new AtomicInteger();
+        WebClient client = webClientBuilder.clone().exchangeFunction(request -> {
+            exchanges.incrementAndGet();
+            return Mono.just(ClientResponse.create(HttpStatus.OK).build());
+        }).build();
+
+        StepVerifier.create(client.get().uri("https://api.example.com/").retrieve().toBodilessEntity())
+                .expectNextMatches(response -> response.getStatusCode().equals(HttpStatus.OK))
+                .verifyComplete();
+        StepVerifier.create(client.get().uri("https://other.invalid/").retrieve().toBodilessEntity())
+                .expectError(SsrfGuardException.class)
+                .verify();
+        assertThat(exchanges).hasValue(1);
     }
 
     @Test

@@ -1,7 +1,9 @@
 package kr.devslab.ssrfguard.llm;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.json.JsonMapper;
 import kr.devslab.ssrfguard.core.SsrfGuardException;
 import kr.devslab.ssrfguard.core.UrlPolicy;
 import org.slf4j.Logger;
@@ -57,7 +59,11 @@ import java.util.regex.Pattern;
 public final class JsonToolInputGuard implements ToolInputGuard {
 
     private static final Logger log = LoggerFactory.getLogger(JsonToolInputGuard.class);
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    // Some tools consume only the first JSON value. Jackson 3 would otherwise
+    // treat trailing input as a parse failure and skip checking that value.
+    private static final ObjectReader TOOL_INPUT = MAPPER.reader()
+            .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     private final UrlPolicy policy;
     private final boolean throwOnViolation;
@@ -107,7 +113,7 @@ public final class JsonToolInputGuard implements ToolInputGuard {
 
         JsonNode root;
         try {
-            root = MAPPER.readTree(toolInput);
+            root = TOOL_INPUT.readTree(toolInput);
         } catch (Exception e) {
             // Not JSON — pass through. Many tools accept plain text or other
             // shapes; the HTTP-client-level guard catches anything that does
@@ -175,8 +181,8 @@ public final class JsonToolInputGuard implements ToolInputGuard {
 
     private static void collectUrlLikeStrings(JsonNode node, List<String> out, boolean scanEmbedded) {
         if (node == null) return;
-        if (node.isTextual()) {
-            String v = node.asText();
+        if (node.isString()) {
+            String v = node.stringValue();
             // Trimmed — looksLikeUrl() tolerates surrounding whitespace, and
             // an untrimmed " http://…" would fail URI parsing and skip
             // validation entirely.

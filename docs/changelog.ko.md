@@ -6,6 +6,12 @@ ssrf-guard의 주요 변경 사항을 기록합니다.
 
 ## [Unreleased]
 
+### 변경 사항
+
+- `main`의 모든 모듈을 Java 21, Spring Boot 4.2.1, Spring Framework 7.1.1 기반의 `4.0.0-SNAPSHOT`으로 전환했습니다. Boot 3 애플리케이션은 `3.x`를 유지하세요.
+- Boot 4의 HTTP 클라이언트 모듈을 통해 RestClient, RestTemplate, WebClient 빌더에 가드를 연결합니다. Reactor Netty는 선택 의존성입니다.
+- OpenFeign은 Spring Cloud 2026.0.1, Spring AI 도구 어댑터는 2.1.1을 사용합니다. 공통 도구 입력 검사는 Jackson 3로 이관했습니다.
+
 ## [3.3.1] — IPv6 주소 분류와 JDK HTTP 리디렉션
 
 ### 보안

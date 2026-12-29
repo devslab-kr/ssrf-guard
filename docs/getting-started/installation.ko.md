@@ -1,9 +1,13 @@
 # 설치
 
-## 요구사항
+아래 설치 예시는 Maven Central에 배포된 Spring Boot 3.5용 `3.3.1`을 사용합니다. `main`은 Java 21과 Spring Boot 4.2용 `4.0.0-SNAPSHOT`을 개발 중입니다. Boot 3 프로젝트는 `3.x`를 유지하세요.
+
+Boot 4로 이관할 때는 모든 `ssrf-guard` 모듈의 버전을 맞추고 Boot가 주입한 `RestClient.Builder`, `RestTemplateBuilder` 또는 `WebClient.Builder`를 사용하세요. WebClient에서 DNS 검사를 사용하려면 Reactor Netty와 가드가 설정한 커넥터가 필요합니다. 선택 모듈은 Spring Cloud 2026.0과 Spring AI 2.1을 기준으로 검증합니다.
+
+## 요구사항 (3.3.1)
 
 - **Java 21+**
-- **Spring Boot 3.5+** (Spring 기반 모듈)
+- **Spring Boot 3.5.x** (Spring 기반 모듈)
 - Spring AI 모듈: **Spring AI 1.0+**
 - Feign 모듈: **Spring Cloud 2024.0+**
 
