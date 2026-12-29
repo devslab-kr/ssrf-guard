@@ -12,6 +12,9 @@ dependencies {
 
     api("org.springframework.boot:spring-boot-autoconfigure")
     api("org.springframework.boot:spring-boot-starter")
+    // Publish the managed API version for consumers without our BOM. The
+    // starter logging bridge would otherwise bring its older transitive API.
+    runtimeOnly("org.apache.logging.log4j:log4j-api")
 
     // RestClient lives in spring-web — required at runtime.
     compileOnly("org.springframework.boot:spring-boot-starter-web")

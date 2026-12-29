@@ -35,20 +35,13 @@ java {
     }
 }
 
-dependencyManagement {
-    imports {
-        mavenBom("org.springframework.boot:spring-boot-dependencies:3.5.6")
-    }
-}
-
 dependencies {
     // The modules under measurement.
     jmh(project(":ssrf-guard-core"))
     jmh(project(":ssrf-guard-llm"))
 
-    // Jackson for the JSON benchmark — already a transitive of -llm but
-    // pinning it explicitly here so the benchmark classpath is self-evident.
-    jmh("com.fasterxml.jackson.core:jackson-databind:2.18.1")
+    // Match the Jackson BOM used by the library under measurement.
+    jmh("com.fasterxml.jackson.core:jackson-databind")
 }
 
 jmh {
