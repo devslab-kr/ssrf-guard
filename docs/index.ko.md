@@ -65,7 +65,7 @@ ChatClient.create(chatModel)
     .call().content();
 ```
 
-`ssrf-guard-springai`가 클래스패스에 있으면 자동 설정이 모든 `@Bean ToolCallback`을 `BeanPostProcessor`로 자동 wrap합니다.
+`ssrf-guard-springai`가 클래스패스에 있으면 자동 설정이 모든 `@Bean ToolCallback`을 `BeanPostProcessor`로 자동 wrap합니다. 다른 방식으로 등록한 툴(`ToolCallbackProvider` 빈, `ChatClient.tools(obj)`, 인라인 콜백)은 그 타입의 빈이 아니므로 위 예시처럼 직접 감싸야 합니다.
 
 ## 관찰성
 

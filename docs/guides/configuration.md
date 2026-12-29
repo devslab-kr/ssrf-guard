@@ -12,8 +12,10 @@ Every option under `ssrf.guard.*`, with defaults and when to change them.
 
 | Property | Default | Notes |
 |---|---|---|
-| `ssrf.guard.exact-hosts` | `[]` | Exact-match host whitelist. Comparison is case-insensitive and IDN-normalized. |
-| `ssrf.guard.suffixes` | `[]` | Suffix-match whitelist. `example.com` matches itself **and** any subdomain (`api.example.com`, `a.b.example.com`) on a label boundary — `badexample.com` does NOT match. |
+| `ssrf.guard.exact-hosts` | `[]` | Exact-match host whitelist. Comparison is case-insensitive and IDN-normalized. Wildcards are not accepted here: use `suffixes`. |
+| `ssrf.guard.suffixes` | `[]` | Suffix-match whitelist. `example.com` matches itself **and** any subdomain (`api.example.com`, `a.b.example.com`) on a label boundary — `badexample.com` does NOT match. `.example.com` and `*.example.com` are accepted as other spellings of `example.com` (they also match the bare domain). Any other wildcard (`api.*.com`, `*example.com`) fails startup with a message naming the entry. |
+
+IDN normalization applies to the allowlist entries. The host of the **request URL** has to be one `java.net.URI` can read: write internationalized names in punycode (`https://xn--caf-dma.example.com/`), because a raw non-ASCII host is rejected as a URL without a host. Host names containing an underscore are rejected for the same reason and are not supported.
 
 Both lists are empty by default. Empty whitelists mean **every outbound call is rejected with `Host not allowed`** — fail-closed. You must set at least one entry for the guard to permit anything.
 
@@ -63,6 +65,8 @@ Disabling redirects is sometimes used as belt-and-suspenders security but it ten
 | `ssrf.guard.connect-timeout` | `5s` | Socket connect timeout. Standard Spring `Duration` parsing (`5s`, `500ms`, `PT5S`, etc.). |
 | `ssrf.guard.read-timeout` | `10s` | Socket read timeout. |
 
+Both apply to the clients the starter builds: the Apache HttpClient 5 based `RestClient` and `RestTemplate`, and the Reactor Netty connector behind `WebClient` (the read timeout is Reactor Netty's response timeout there). A connector or request factory you supply yourself keeps its own timeouts, and the Feign, OkHttp and JDK modules do not create a client, so set timeouts on yours.
+
 The defaults are intentionally conservative — slow partner APIs can be a denial-of-service vector if the timeouts are unbounded. Tune up only as needed.
 
 ## Reserved
@@ -93,14 +97,22 @@ ssrf:
 
 A whitelist this size will keep almost any partner-integration-heavy service safe from SSRF.
 
+## Feign
+
+| Property | Default | Notes |
+|---|---|---|
+| `ssrf.guard.feign.preflight-dns-check` | `true` | With `block-private-networks` on, the Feign interceptor resolves the request host before the call and rejects it when any answer is a private or local address. Set to `false` to keep only the URL check for Feign, for example when your Feign clients call internal services by a resolvable name, while other clients keep the private-network filter. Names the JVM cannot resolve (load-balanced service ids) are never checked. |
+
+This is a pre-flight check, not a pinned connection, and redirects followed by the underlying Feign client are not re-validated. See the [security model](security-model.md#what-ssrf-guard-does-not-do).
+
 ## LLM-adapter properties (v3.1+)
 
 Two additional toggles control automatic wrapping of LLM tool beans. Both default to `true` — set to `false` to wrap selectively from your own code (via `SsrfGuardedToolCallbacks.wrap(...)` or `SsrfGuardedToolExecutors.wrap(...)`) without the `BeanPostProcessor` running.
 
 | Key | Default | Effect |
 |---|---|---|
-| `ssrf.guard.springai.wrap-tool-callbacks` | `true` | Wraps every Spring AI `ToolCallback` bean. Requires `ssrf-guard-springai` on the classpath. |
-| `ssrf.guard.langchain4j.wrap-tool-executors` | `true` | Wraps every LangChain4j `ToolExecutor` bean. Requires `ssrf-guard-langchain4j` on the classpath. |
+| `ssrf.guard.springai.wrap-tool-callbacks` | `true` | Wraps every Spring AI `ToolCallback` **bean**. Not wrapped: `ToolCallbackProvider` beans, `@Tool` methods passed to `ChatClient` with `.tools(obj)`, and callbacks created inline. Wrap those with `SsrfGuardedToolCallbacks.wrap(...)`. Requires `ssrf-guard-springai` on the classpath. |
+| `ssrf.guard.langchain4j.wrap-tool-executors` | `true` | Wraps every LangChain4j `ToolExecutor` **bean**. Not wrapped: a bean class with `@Tool` methods, because `AiServices` builds those executors internally. Pass `SsrfGuardedToolExecutors.wrap(map, policy)` to `AiServices.builder(...).tools(map)` instead. Requires `ssrf-guard-langchain4j` on the classpath. |
 | `ssrf.guard.llm.scan-embedded` | `false` | **(v3.2+)** Also scan for `http(s)://` URLs buried **mid-sentence** inside tool-input strings (`"summarize http://169.254.169.254/ please"`) — the shape a prompt-injected instruction typically takes. By default only strings whose whole value is a URL are validated. Strictly additive but deliberately aggressive: URL-shaped text inside prose or code snippets is validated too, so non-allowlisted hosts there count as violations. Trailing prose punctuation is trimmed; balanced parentheses in paths (`/wiki/Foo_(bar)`) survive. |
 
 ```yaml
@@ -123,3 +135,11 @@ For manual (non-auto-wrap) use, pass the flag through `JsonToolInputGuard` direc
 var guard = new JsonToolInputGuard(policy, /* throwOnViolation */ false, /* scanEmbedded */ true);
 var safe = new SsrfGuardedToolCallback(rawCallback, guard);   // or SsrfGuardedToolExecutor
 ```
+
+### What the tool-input scanner treats as a URL
+
+- Any `scheme://authority` value and protocol-relative `//host`. `mailto:`, `urn:` and `data:` values are ignored.
+- For `http`, `https`, `ws`, `wss` and `ftp`, also the spellings lenient clients accept: `http:/host`, `http:\\host`, `http:host`, surrounding whitespace of any kind, and a tab or newline inside the value.
+- A URL behind a `url:` or `jar:` prefix, which `java.net.URL` unwraps: `url:http://host/` and `jar:http://host/lib.jar!/entry` are validated as `http://host/…`. The prefixes may be repeated or mixed, in any letter case.
+- A URL-shaped value whose host cannot be read, or reads differently between parsers (a backslash before the path, as in `http://169.254.169.254\@api.example.com/`), is **blocked** with `blocked_host`. It is never skipped.
+- Not collected: `file:/path` with a single slash, `\\host` written with backslashes only, and other wrapping schemes such as `view-source:` or `blob:`, which Java HTTP clients do not fetch.

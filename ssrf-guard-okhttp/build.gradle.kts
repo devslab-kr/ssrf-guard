@@ -1,9 +1,13 @@
-// ssrf-guard-okhttp — OkHttp Interceptor + Dns implementation.
+// ssrf-guard-okhttp — OkHttp Interceptor + Dns + SocketFactory implementation.
 // No Spring dep — OkHttp users typically build clients directly via
-// OkHttpClient.Builder. Two extension points:
-//   - Interceptor on .addInterceptor(...) for URL-level checks
-//   - Dns on .dns(...) for IP-level checks (the OkHttp equivalent of
-//     Apache HttpClient's DnsResolver)
+// OkHttpClient.Builder. SsrfGuardOkHttp.harden(builder, policy) installs
+// all three and turns off OkHttp's own redirect following:
+//   - Interceptor for URL-level checks, on the first request and on every
+//     redirect hop it follows
+//   - Dns for IP-level checks (the OkHttp equivalent of Apache
+//     HttpClient's DnsResolver)
+//   - SocketFactory for the connect-time check, because OkHttp skips Dns
+//     for IP-literal hosts
 
 base {
     archivesName.set("ssrf-guard-okhttp")

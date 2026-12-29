@@ -32,6 +32,8 @@ dependencies {
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("dev.langchain4j:langchain4j:1.15.0")
+    // Test-only: the auto-configuration test needs a MeterRegistry bean.
+    testImplementation("io.micrometer:micrometer-core")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

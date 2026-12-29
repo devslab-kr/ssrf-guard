@@ -82,4 +82,14 @@ class SafeDnsResolverTest {
                 NoOpSsrfGuardMetrics.INSTANCE);
         assertThat(dns.resolve("localhost")).isNotEmpty();
     }
+
+    @Test
+    void host_name_with_an_overlong_label_is_an_unknown_host_not_an_illegal_argument() {
+        // HttpClient treats UnknownHostException as a failed lookup; an
+        // IllegalArgumentException from IDN.toASCII escaped as-is.
+        var dns = new SafeDnsResolver(List.of("api.example.com"), List.of("example.com"), true);
+        assertThatExceptionOfType(UnknownHostException.class)
+                .isThrownBy(() -> dns.resolve("a".repeat(64) + ".example.com"))
+                .withMessageContaining("Invalid host name");
+    }
 }

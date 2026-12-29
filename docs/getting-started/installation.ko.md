@@ -63,6 +63,11 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
 
     `feign.RequestInterceptor` 등록 — Spring Cloud OpenFeign이 모든 `@FeignClient`에 자동 적용.
 
+    인터셉터는 Feign이 실제로 보낼 URL을 검증합니다. `URI` 메서드 파라미터로 넘긴 절대 URL도 포함됩니다. `block-private-networks`가 켜져 있으면 호스트를 먼저 조회해 사설 주소 응답을 거부합니다(`ssrf.guard.feign.preflight-dns-check=false`로 이 조회만 끌 수 있음).
+
+    !!! warning "인터셉터의 한계"
+        Feign 인터셉터는 전송 계층이 아닙니다. 하위 클라이언트가 연결할 때 호스트를 다시 조회하므로 DNS 검사가 연결에 고정되지 않고, **그 클라이언트가 따라가는 리다이렉트는 재검증하지 않습니다**. 가드를 적용한 클라이언트는 리다이렉트 추적을 끄세요(`spring.cloud.openfeign.client.config.default.follow-redirects=false`).
+
 === "Spring AI 툴 콜"
 
     ```xml
@@ -73,7 +78,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     </dependency>
     ```
 
-    모든 `ToolCallback` 빈을 URL 인자 검증으로 감쌈. **LLM 에이전트가 URL을 받아 fetch하는 시나리오의 결정적인 새 SSRF 표면.** v3.1+는 내부적으로 `ssrf-guard-llm` (프레임워크-중립 코어)에 위임 — public API 동일.
+    모든 `ToolCallback` 빈을 URL 인자 검증으로 감쌈. 빈만 해당: `ToolCallbackProvider` 빈, `ChatClient`에 `.tools(obj)`로 넘긴 `@Tool` 메서드, 인라인으로 만든 콜백은 자동으로 감싸지 않으므로 `SsrfGuardedToolCallbacks.wrap(...)`으로 직접 감쌀 것. **LLM 에이전트가 URL을 받아 fetch하는 시나리오의 결정적인 새 SSRF 표면.** v3.1+는 내부적으로 `ssrf-guard-llm` (프레임워크-중립 코어)에 위임 — public API 동일.
 
 === "LangChain4j 툴 실행"
 
@@ -85,7 +90,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     </dependency>
     ```
 
-    Spring AI 탭과 동일한 위협 모델, 다른 프레임워크. 모든 `ToolExecutor` 빈을 wrap. LangChain4j 툴이 Spring 빈일 때 `BeanPostProcessor`가 자동 처리; 프로그래매틱/비-Spring 사용에는 `SsrfGuardedToolExecutors.wrap(...)` 헬퍼가 `AiServices.builder(...).tools(Map<ToolSpecification, ToolExecutor>)` 형태 지원.
+    Spring AI 탭과 동일한 위협 모델, 다른 프레임워크. 모든 `ToolExecutor` 빈을 wrap. LangChain4j 툴을 `ToolExecutor` Spring 빈으로 등록했을 때 `BeanPostProcessor`가 자동 처리. `@Tool` 메서드를 가진 빈 클래스는 `AiServices`가 executor를 내부에서 만들기 때문에 감싸지 **않음**; 그 방식과 프로그래매틱/비-Spring 사용에는 `SsrfGuardedToolExecutors.wrap(...)` 헬퍼가 `AiServices.builder(...).tools(Map<ToolSpecification, ToolExecutor>)` 형태 지원.
 
 === "커스텀 툴 dispatcher (프레임워크 없음)"
 
@@ -132,11 +137,17 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     ```
 
     ```java
-    OkHttpClient client = new OkHttpClient.Builder()
-        .addInterceptor(new SsrfGuardOkHttpInterceptor(urlPolicy))
-        .dns(new SsrfGuardOkHttpDns(hostPolicy, true))
+    OkHttpClient client = SsrfGuardOkHttp
+        .harden(new OkHttpClient.Builder(), urlPolicy)
         .build();
     ```
+
+    `harden`이 지원하는 설치 방법입니다. OkHttp 자체의 리다이렉트 추적을 끄고(`followRedirects(false)`, `followSslRedirects(false)`), 리다이렉트를 직접 따라가며 **연결 전에** 홉마다 검증하는 인터셉터를 추가하고, `Dns`를 감싸고, 연결 시점에 사설 주소를 거부하는 소켓 팩토리를 설치합니다. OkHttp는 IP 리터럴 호스트에 `Dns`를 호출하지 않으므로 리터럴은 이 마지막 계층이 막습니다. 빌더에서 가장 마지막에 호출하고, 그 뒤에 리다이렉트를 다시 켜지 마세요.
+
+    오버로드로 `blockPrivateNetworks`, `followRedirects`, `maxRedirects`(기본 5)를 지정할 수 있습니다. 이미 커스텀 `SocketFactory`가 있는 빌더는 이유를 설명하는 예외로 거부합니다.
+
+    !!! warning "인터셉터만 추가하는 것으로는 부족합니다"
+        리다이렉트를 스스로 따라가는 클라이언트에 `new OkHttpClient.Builder().addInterceptor(new SsrfGuardOkHttpInterceptor(urlPolicy))`만 적용하면 OkHttp가 리다이렉트 홉을 이미 요청한 뒤에야 검사가 이뤄집니다. 인터셉터가 그 호출을 `blocked_redirect`로 실패시키고 경고를 한 번 남겨 피해를 줄이지만 요청 자체를 막지는 못합니다. `harden`으로 바꾸세요.
 
 !!! tip "최신 버전"
     [Maven Central](https://central.sonatype.com/artifact/kr.devslab/ssrf-guard)에서 설치할 버전의 발행 여부를 확인하세요.

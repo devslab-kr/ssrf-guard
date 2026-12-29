@@ -58,7 +58,15 @@ public final class SafeDnsResolver implements DnsResolver {
 
     @Override
     public InetAddress[] resolve(String host) throws UnknownHostException {
-        String normalized = NetUtil.normalizeHost(host);
+        String normalized;
+        try {
+            normalized = NetUtil.normalizeHost(host);
+        } catch (IllegalArgumentException e) {
+            // Not a valid host name (for example a label over 63 characters).
+            metrics.recordBlocked(BlockReason.BLOCKED_HOST, null, host);
+            log.warn("ssrf-guard: blocked DNS — invalid host name (host={})", host);
+            throw new UnknownHostException("Invalid host name: " + host);
+        }
         if (!hostPolicy.allows(normalized)) {
             metrics.recordBlocked(BlockReason.BLOCKED_HOST, null, host);
             log.warn("ssrf-guard: blocked DNS — host not in whitelist (host={})", host);

@@ -5,6 +5,8 @@ import kr.devslab.ssrfguard.core.NoOpSsrfGuardMetrics;
 import kr.devslab.ssrfguard.core.SsrfGuardMetrics;
 import kr.devslab.ssrfguard.core.SsrfGuardProperties;
 import kr.devslab.ssrfguard.core.UrlPolicy;
+import kr.devslab.ssrfguard.llm.JsonToolInputGuard;
+import kr.devslab.ssrfguard.llm.ToolInputGuard;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -33,6 +35,23 @@ import org.springframework.context.annotation.Configuration;
  * bean Spring registers, so a consumer's hand-rolled {@code @Bean ToolCallback}
  * gets the URL policy applied without any wiring code. Manual wraps via
  * {@link SsrfGuardedToolCallbacks#wrap} are idempotent so users can do both.
+ *
+ * <p><b>Only {@code ToolCallback} beans are wrapped.</b> A post-processor
+ * sees beans, and these registration styles never produce a
+ * {@code ToolCallback} bean, so they need a manual wrap:
+ * <ul>
+ *   <li>a {@code ToolCallbackProvider} bean (including
+ *       {@code MethodToolCallbackProvider} and the MCP client providers):
+ *       wrap what {@code getToolCallbacks()} returns with
+ *       {@link SsrfGuardedToolCallbacks#wrap};</li>
+ *   <li>{@code @Tool} methods handed to {@code ChatClient} with
+ *       {@code .tools(object)}: build the callbacks with
+ *       {@code ToolCallbacks.from(object)}, wrap them, and pass them with
+ *       {@code .toolCallbacks(...)};</li>
+ *   <li>callbacks created inline and passed straight to
+ *       {@code .toolCallbacks(...)} or to chat options.</li>
+ * </ul>
+ * The HTTP-client modules still apply to whatever those tools fetch.
  *
  * <p>Metrics: Micrometer-backed when {@code micrometer-core} is on the
  * classpath ({@link MetricsConfiguration}); no-op otherwise. The outer
@@ -76,18 +95,38 @@ public class SsrfGuardSpringAiAutoConfiguration {
     @Bean
     @ConditionalOnProperty(prefix = "ssrf.guard.springai", name = "wrap-tool-callbacks",
             havingValue = "true", matchIfMissing = true)
-    BeanPostProcessor ssrfGuardToolCallbackBeanPostProcessor(UrlPolicy policy, SsrfGuardProperties props) {
-        // ssrf.guard.llm.scan-embedded=true additionally validates URLs
-        // buried mid-sentence inside tool-input strings.
-        var guard = new kr.devslab.ssrfguard.llm.JsonToolInputGuard(
-                policy, false, props.getLlm().isScanEmbedded());
+    static BeanPostProcessor ssrfGuardToolCallbackBeanPostProcessor(ObjectProvider<UrlPolicy> policy,
+                                                                    ObjectProvider<SsrfGuardProperties> props) {
+        // Static, and handed providers instead of the beans. Spring creates
+        // post-processors before ordinary beans, and everything a
+        // post-processor depends on is created with it: taking UrlPolicy
+        // here pulled the metrics bean, the MeterRegistry and this
+        // configuration class into that early phase, where the
+        // post-processors registered after this one never see them.
         return new BeanPostProcessor() {
+            private volatile ToolInputGuard guard;
+
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {
                 if (bean instanceof ToolCallback cb && !(bean instanceof SsrfGuardedToolCallback)) {
-                    return new SsrfGuardedToolCallback(cb, guard);
+                    return new SsrfGuardedToolCallback(cb, guard());
                 }
                 return bean;
+            }
+
+            // Resolved on the first tool bean, by which time the policy can
+            // be created like any other bean. A race builds two equivalent
+            // guards at worst.
+            private ToolInputGuard guard() {
+                ToolInputGuard g = guard;
+                if (g == null) {
+                    // ssrf.guard.llm.scan-embedded=true additionally validates
+                    // URLs buried mid-sentence inside tool-input strings.
+                    g = new JsonToolInputGuard(policy.getObject(), false,
+                            props.getObject().getLlm().isScanEmbedded());
+                    guard = g;
+                }
+                return g;
             }
         };
     }

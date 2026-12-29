@@ -62,6 +62,15 @@ class NetUtilTest {
         void null_host_does_not_explode() {
             assertThat(NetUtil.hostMatches(null, List.of("example.com"), List.of())).isFalse();
         }
+
+        @Test
+        void host_that_is_not_a_valid_idn_matches_nothing_instead_of_throwing() {
+            // IDN.toASCII throws IllegalArgumentException for a label over 63
+            // characters; a request-time check must answer "not allowed".
+            String longLabel = "a".repeat(64);
+            assertThat(NetUtil.hostMatches(longLabel + ".example.com", List.of(), List.of("example.com"))).isFalse();
+            assertThat(NetUtil.hostMatches(longLabel, List.of(longLabel.substring(1)), List.of())).isFalse();
+        }
     }
 
     @Nested
@@ -81,6 +90,8 @@ class NetUtilTest {
                 "0.0.0.0",              // wildcard
                 "255.255.255.255",      // broadcast
                 "224.0.0.1",            // multicast
+                "240.0.0.1", "250.1.2.3", "255.255.255.254", // reserved 240.0.0.0/4
+                "192.0.0.1", "192.0.0.8", "192.0.0.255",     // IETF protocol assignments
         })
         void blocked(String ip) throws Exception {
             assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip)))
@@ -95,6 +106,8 @@ class NetUtilTest {
                 "13.107.6.152", // Microsoft
                 "172.217.0.0",  // public, just outside 172.16/12
                 "192.0.2.1",    // TEST-NET-1 — RFC 5737, technically "documentation" but routable
+                "192.0.1.1",    // just outside 192.0.0.0/24
+                "223.255.255.255", // last address below multicast
         })
         void allowed(String ip) throws Exception {
             assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip)))
@@ -119,6 +132,19 @@ class NetUtilTest {
         })
         void applies_ipv4_policy_to_embedded_addresses(String ip) throws Exception {
             assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip))).isTrue();
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+                "::ffff:0:127.0.0.1, true",       // IPv4-translated loopback
+                "::ffff:0:169.254.169.254, true", // IPv4-translated metadata
+                "::ffff:0:10.0.0.5, true",
+                "::ffff:0:240.0.0.1, true",
+                "::ffff:0:8.8.8.8, false",        // a public target stays public
+                "::fffe:0:10.0.0.5, false",       // adjacent prefix has no IPv4 layout
+        })
+        void classifies_ipv4_translated_addresses_by_the_embedded_ipv4(String ip, boolean blocked) throws Exception {
+            assertThat(NetUtil.isPrivateOrLocal(InetAddress.getByName(ip))).isEqualTo(blocked);
         }
 
         @ParameterizedTest

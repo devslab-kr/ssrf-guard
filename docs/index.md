@@ -65,7 +65,7 @@ ChatClient.create(chatModel)
     .call().content();
 ```
 
-The auto-config picks this up automatically when `ssrf-guard-springai` is on the classpath — any `@Bean ToolCallback` is wrapped via a `BeanPostProcessor`.
+The auto-config picks this up automatically when `ssrf-guard-springai` is on the classpath — any `@Bean ToolCallback` is wrapped via a `BeanPostProcessor`. Tools registered another way (a `ToolCallbackProvider` bean, `ChatClient.tools(obj)`, inline callbacks) are not beans of that type, so wrap them as shown above.
 
 ## Observability
 

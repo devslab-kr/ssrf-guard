@@ -30,6 +30,13 @@ import java.util.List;
  * <p>Like the HttpClient 5 resolver, this closes the TOCTOU window: OkHttp
  * connects to whatever we return here, so validate=connect consistency is
  * guaranteed.
+ *
+ * <p><b>OkHttp does not consult {@code Dns} for an IP-literal host.</b> A
+ * request or a redirect hop to {@code http://127.0.0.1/} never reaches this
+ * class, so it is not a complete private-network filter on its own. Install
+ * it through {@link SsrfGuardOkHttp#harden}, which adds
+ * {@link SsrfGuardSocketFactory} as the connect-time check that does see
+ * literals.
  */
 public final class SsrfGuardOkHttpDns implements Dns {
 
@@ -38,11 +45,24 @@ public final class SsrfGuardOkHttpDns implements Dns {
     private final HostPolicy hostPolicy;
     private final boolean blockPrivate;
     private final SsrfGuardMetrics metrics;
+    private final Dns delegate;
 
     public SsrfGuardOkHttpDns(HostPolicy hostPolicy, boolean blockPrivate, SsrfGuardMetrics metrics) {
+        this(hostPolicy, blockPrivate, metrics, null);
+    }
+
+    /**
+     * @param delegate the resolver that does the lookup (for example a
+     *                 DNS-over-HTTPS client already set on the builder), or
+     *                 {@code null} for the JDK resolver. Its answers pass
+     *                 through the same allowlist and private-address filter.
+     */
+    public SsrfGuardOkHttpDns(HostPolicy hostPolicy, boolean blockPrivate, SsrfGuardMetrics metrics,
+                              Dns delegate) {
         this.hostPolicy = hostPolicy;
         this.blockPrivate = blockPrivate;
         this.metrics = (metrics == null) ? NoOpSsrfGuardMetrics.INSTANCE : metrics;
+        this.delegate = delegate;
     }
 
     public SsrfGuardOkHttpDns(HostPolicy hostPolicy, boolean blockPrivate) {
@@ -52,14 +72,24 @@ public final class SsrfGuardOkHttpDns implements Dns {
     @NotNull
     @Override
     public List<InetAddress> lookup(@NotNull String hostname) throws UnknownHostException {
-        String normalized = NetUtil.normalizeHost(hostname);
+        String normalized;
+        try {
+            normalized = NetUtil.normalizeHost(hostname);
+        } catch (IllegalArgumentException e) {
+            // Not a valid host name (for example a label over 63 characters).
+            metrics.recordBlocked(BlockReason.BLOCKED_HOST, null, hostname);
+            log.warn("ssrf-guard: blocked OkHttp DNS — invalid host name (host={})", hostname);
+            throw new UnknownHostException("Invalid host name: " + hostname);
+        }
         if (!hostPolicy.allows(normalized)) {
             metrics.recordBlocked(BlockReason.BLOCKED_HOST, null, hostname);
             log.warn("ssrf-guard: blocked OkHttp DNS — host not in whitelist (host={})", hostname);
             throw new UnknownHostException("Host not in whitelist: " + normalized);
         }
-        InetAddress[] addrs = InetAddress.getAllByName(normalized);
-        List<InetAddress> filtered = Arrays.stream(addrs)
+        List<InetAddress> addrs = delegate == null
+                ? Arrays.asList(InetAddress.getAllByName(normalized))
+                : delegate.lookup(normalized);
+        List<InetAddress> filtered = addrs.stream()
                 .filter(a -> !blockPrivate || !NetUtil.isPrivateOrLocal(a))
                 .toList();
         if (filtered.isEmpty()) {
