@@ -4,10 +4,12 @@ import kr.devslab.ssrfguard.core.BlockReason;
 import kr.devslab.ssrfguard.core.HostPolicy;
 import kr.devslab.ssrfguard.core.NoOpSsrfGuardMetrics;
 import kr.devslab.ssrfguard.core.SsrfGuardException;
+import kr.devslab.ssrfguard.core.SsrfGuardMetrics;
 import kr.devslab.ssrfguard.core.UrlPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.stubbing.Answer;
 
 import java.io.IOException;
 import java.net.URI;
@@ -105,6 +107,59 @@ class SsrfGuardedHttpClientTest {
 
     @ParameterizedTest
     @ValueSource(booleans = { false, true })
+    void closes_the_intermediate_body_before_policy_rejects_the_next_hop(boolean async) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("https://api.example.com/")).build();
+        var delegate = mock(HttpClient.class);
+        when(delegate.followRedirects()).thenReturn(HttpClient.Redirect.NEVER);
+        var headers = HttpHeaders.of(Map.of("Location", List.of("https://other.example/")), (n, v) -> true);
+        var info = mock(HttpResponse.ResponseInfo.class);
+        when(info.statusCode()).thenReturn(302);
+        when(info.headers()).thenReturn(headers);
+        HttpResponse<?> redirect = mock(HttpResponse.class);
+        when(redirect.statusCode()).thenReturn(302);
+        when(redirect.headers()).thenReturn(headers);
+        var cancelled = new AtomicBoolean();
+        var closedAtRejection = new AtomicBoolean();
+        var metrics = new SsrfGuardMetrics() {
+            @Override public void recordAllowed(String scheme, String host) { }
+            @Override public void recordBlocked(BlockReason reason, String scheme, String host) {
+                closedAtRejection.set(reason == BlockReason.BLOCKED_HOST && cancelled.get());
+            }
+        };
+        var policy = new UrlPolicy(Set.of("https"), Set.of(-1, 443),
+                new HostPolicy(List.of("api.example.com"), List.of()), true, true, metrics);
+        var client = new SsrfGuardedHttpClient(delegate, policy, false);
+        Answer<Object> deliver = call -> {
+            HttpResponse.BodyHandler<Void> handler = call.getArgument(1);
+            var subscriber = handler.apply(info);
+            subscriber.onSubscribe(trackCancellation(cancelled));
+            subscriber.getBody().toCompletableFuture().get(5, TimeUnit.SECONDS);
+            assertThat(cancelled).isFalse();
+            return async ? CompletableFuture.completedFuture(redirect) : redirect;
+        };
+        if (async) {
+            when(delegate.<Void>sendAsync(eq(request), any())).thenAnswer(deliver);
+            assertThatExceptionOfType(ExecutionException.class)
+                    .isThrownBy(() -> client.sendAsync(request, HttpResponse.BodyHandlers.discarding())
+                            .get(5, TimeUnit.SECONDS)).withCauseInstanceOf(SsrfGuardException.class);
+        } else {
+            when(delegate.<Void>send(eq(request), any())).thenAnswer(deliver);
+            assertThatExceptionOfType(SsrfGuardException.class)
+                    .isThrownBy(() -> client.send(request, HttpResponse.BodyHandlers.discarding()))
+                    .matches(e -> e.reason() == BlockReason.BLOCKED_REDIRECT);
+        }
+        assertThat(closedAtRejection).isTrue();
+    }
+
+    private static Flow.Subscription trackCancellation(AtomicBoolean cancelled) {
+        return new Flow.Subscription() {
+            @Override public void request(long n) { }
+            @Override public void cancel() { cancelled.set(true); }
+        };
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
     void closes_the_redirect_stream_if_delivery_fails_before_or_after_it_arrives(boolean lateStream)
             throws Exception {
         var request = HttpRequest.newBuilder(URI.create("https://api.example.com/")).build();
@@ -119,10 +174,7 @@ class SsrfGuardedHttpClientTest {
         when(delegate.<Void>sendAsync(eq(request), any())).thenAnswer(call -> {
             HttpResponse.BodyHandler<Void> handler = call.getArgument(1);
             var subscriber = handler.apply(info);
-            subscriber.onSubscribe(new Flow.Subscription() {
-                @Override public void request(long n) { }
-                @Override public void cancel() { cancelled.set(true); }
-            });
+            subscriber.onSubscribe(trackCancellation(cancelled));
             subscriberReady.complete(subscriber);
             return delivery;
         });

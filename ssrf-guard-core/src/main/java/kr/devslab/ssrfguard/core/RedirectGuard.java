@@ -75,7 +75,8 @@ public final class RedirectGuard {
 
     /**
      * Per the fetch specification's redirect handling, which the JS sibling
-     * follows: {@code 303} always becomes {@code GET}, and {@code 301}/
+     * follows, {@code 303} changes methods other than {@code GET} and
+     * {@code HEAD} to {@code GET}, and {@code 301}/
      * {@code 302} downgrade a {@code POST}. The body must not be replayed
      * in either case.
      */

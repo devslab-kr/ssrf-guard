@@ -81,7 +81,8 @@ class SsrfGuardedHttpClientRedirectTest {
                 byte[] body = "original".getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(status, status == 304 ? -1 : body.length);
                 if (status != 304) exchange.getResponseBody().write(body);
-            } else if (path.equals("/no-location")) {
+            } else if (path.equals("/no-location") || path.equals("/blank-location")) {
+                if (path.equals("/blank-location")) exchange.getResponseHeaders().add("Location", "   ");
                 exchange.sendResponseHeaders(302, -1);
             } else if (location != null) {
                 exchange.getResponseHeaders().add("Location", location);
@@ -267,8 +268,9 @@ class SsrfGuardedHttpClientRedirectTest {
         }
     }
 
-    @Test
-    void does_not_wait_for_an_unfinished_redirect_body() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void does_not_wait_for_an_unfinished_redirect_body(boolean async) throws Exception {
         var release = new CountDownLatch(1);
         server.createContext("/unfinished", exchange -> {
             try (exchange) {
@@ -281,8 +283,9 @@ class SsrfGuardedHttpClientRedirectTest {
             }
         });
         try {
-            var result = send(true, client(loopbackPolicy()), "/unfinished", HttpResponse.BodyHandlers.ofString());
-            assertThat(result.body()).isEqualTo("done");
+            var result = workers.submit(() -> send(async, client(loopbackPolicy()),
+                    "/unfinished", HttpResponse.BodyHandlers.ofString()));
+            assertThat(result.get(10, TimeUnit.SECONDS).body()).isEqualTo("done");
         } finally {
             release.countDown();
         }
@@ -321,9 +324,10 @@ class SsrfGuardedHttpClientRedirectTest {
                 .matches(e -> e.reason() == BlockReason.BLOCKED_REDIRECT)
                 .withMessageContaining("Too many redirects");
         assertThat(statuses).isEmpty();
-        var result = send(async, client, "/no-location", handler);
-        assertThat(result.statusCode()).isEqualTo(302);
-        assertThat(statuses).containsExactly(302);
-        assertThat(pathsServed).containsExactly("/hop", "/no-location");
+        for (String path : List.of("/no-location", "/blank-location")) {
+            assertThat(send(async, client, path, handler).statusCode()).isEqualTo(302);
+        }
+        assertThat(statuses).containsExactly(302, 302);
+        assertThat(pathsServed).containsExactly("/hop", "/no-location", "/blank-location");
     }
 }

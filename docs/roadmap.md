@@ -19,7 +19,7 @@ model, not the same release train.
 - **Modules:** core, llm, six HTTP-client adapters (RestTemplate,
   RestClient, WebClient, Feign, OkHttp, JdkHttp, HttpClient5), two LLM
   adapters (Spring AI, LangChain4j), plus benchmarks
-- **Suite** 251 tests in the 3.3.1 candidate
+- **Suite** 254 tests in the 3.3.1 candidate
 - **Demos:** eight in [devslab-examples](https://github.com/devslab-kr/devslab-examples)
 
 ## Next
