@@ -3,7 +3,7 @@
 <div class="hero-atmosphere" data-atmosphere="project">
   <div class="hero-atmosphere__glow" aria-hidden="true"></div>
   <div class="oss-identity">
-    <img class="oss-identity__mark" src="assets/logo.svg" alt="" aria-hidden="true">
+    <img class="oss-identity__mark" src="../assets/logo.svg" alt="" aria-hidden="true">
     <p class="oss-identity__copy"><a href="https://devslab.kr/brand/open-source/">DevsLab 오픈소스</a> · Registry O02</p>
   </div>
 </div>
