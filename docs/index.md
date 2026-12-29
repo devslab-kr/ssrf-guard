@@ -23,7 +23,7 @@ Pick the module(s) matching your HTTP client. The core is pulled in transitively
 | Module | What it wraps | Spring needed? |
 |---|---|---|
 | **`ssrf-guard`** | Meta artifact — RestClient + HttpClient5 (v2.0.0 back-compat) | Yes |
-| `ssrf-guard-restclient` | Spring 6.1+ `RestClient` | Yes |
+| `ssrf-guard-restclient` | Spring 7 `RestClient` | Yes |
 | `ssrf-guard-resttemplate` | Spring `RestTemplate` (enterprise / legacy) | Yes |
 | `ssrf-guard-webclient` | Spring WebFlux `WebClient` — URL-time filter **and** reactor-netty DNS-time IP filter (v3.1+) | Yes (WebFlux) |
 | `ssrf-guard-feign` | Spring Cloud OpenFeign | Yes (Cloud) |
@@ -85,13 +85,13 @@ WARN ssrf-guard: blocked DNS — all resolved IPs are private/loopback
 
 ## Quick install
 
-For Spring Boot 3.5 and `RestClient`, use the published `3.3.1` release. The [installation guide](getting-started/installation.md) also covers the Boot 4 development line.
+This example uses `RestClient` with Spring Boot 4.2. See the [installation guide](getting-started/installation.md) for the Boot 3.5 version.
 
 ```xml
 <dependency>
     <groupId>kr.devslab</groupId>
     <artifactId>ssrf-guard</artifactId>
-    <version>3.3.1</version>
+    <version>4.0.0</version>
 </dependency>
 ```
 

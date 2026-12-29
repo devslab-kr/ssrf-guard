@@ -21,7 +21,7 @@ Registry O02
 [![codecov](https://codecov.io/gh/devslab-kr/ssrf-guard/branch/main/graph/badge.svg)](https://codecov.io/gh/devslab-kr/ssrf-guard)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21+-orange.svg)](https://openjdk.org/projects/jdk/21/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.x-green.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.x-green.svg)](https://spring.io/projects/spring-boot)
 
 📖 **[Documentation → ssrf-guard.devslab.kr](https://ssrf-guard.devslab.kr/)**
 
@@ -29,7 +29,7 @@ Registry O02
 
 ## Runnable examples
 
-Standalone Spring Boot projects that exercise every module documented below — clone, `./gradlew bootRun`, curl. No copy-paste; the examples are wired end-to-end (smoke tests included).
+The linked examples currently use Spring Boot 3 and SSRF Guard 3.x. For Boot 4 projects, use the 4.0.0 installation instructions below.
 
 | Demo | Showcases |
 | --- | --- |
@@ -48,7 +48,7 @@ Pick the module matching your HTTP client. The core (`ssrf-guard-core`) follows 
 | Module | Use case | Spring? |
 |---|---|---|
 | **`ssrf-guard`** | Meta artifact — RestClient + HttpClient5 (v2.0.0 back-compat) | ✅ |
-| `ssrf-guard-restclient` | Spring 6.1+ `RestClient` | ✅ |
+| `ssrf-guard-restclient` | Spring 7 `RestClient` | ✅ |
 | `ssrf-guard-resttemplate` | Spring `RestTemplate` | ✅ |
 | `ssrf-guard-webclient` | Spring WebFlux `WebClient` — URL-time filter + reactor-netty DNS-time IP filter (v3.1+) | ✅ |
 | `ssrf-guard-feign` | Spring Cloud OpenFeign | ✅ |
@@ -95,7 +95,7 @@ By default only tool-input strings whose whole value is a URL are validated. Set
 
 ## Install
 
-> The examples below use `3.3.1` from Maven Central for Spring Boot 3.5. `main` is developing `4.0.0-SNAPSHOT` for Java 21 and Spring Boot 4.2. Keep Boot 3 applications on the `3.x` line.
+> For Spring Boot 4.2 and Java 21, use `4.0.0` for every `ssrf-guard` module. Use `3.3.1` for applications that remain on Spring Boot 3.5.
 
 ### Maven
 
@@ -103,17 +103,17 @@ By default only tool-input strings whose whole value is a URL are validated. Set
 <dependency>
     <groupId>kr.devslab</groupId>
     <artifactId>ssrf-guard</artifactId>
-    <version>3.3.1</version>
+    <version>4.0.0</version>
 </dependency>
 ```
 
 ### Gradle (Kotlin DSL)
 
 ```kotlin
-implementation("kr.devslab:ssrf-guard:3.3.1")
+implementation("kr.devslab:ssrf-guard:4.0.0")
 ```
 
-> **Upgrading from v2.0.0?** The meta `kr.devslab:ssrf-guard:3.3.1` keeps the v2.0.0 API working — pulls in `-core`, `-httpclient5`, `-restclient` transitively. Direct imports of `kr.devslab.ssrfguard.security.*` need updates — see the [v3.0.0 changelog](CHANGELOG.md#300--multi-module--llm-agent-ssrf-defense) for the package-rename mapping.
+> The aggregate artifact includes `-core`, `-httpclient5` and `-restclient`. If migrating from 2.x, also review the [package renames](CHANGELOG.md#300--multi-module--llm-agent-ssrf-defense).
 
 ## Configuration
 
@@ -232,12 +232,12 @@ guards), a runtime-agnostic guarded fetch for Cloudflare Workers / browsers
 (`guardedFetch`), and the LLM tool-input URL guard (`guardToolInputJson`) —
 the JS counterpart of `-llm` / `-springai` / `-langchain4j`.
 
-## Requirements (3.3.1)
+## Requirements (4.0.0)
 
 - Java 21+
-- Spring Boot 3.5.x (for Spring-based modules)
-- Spring AI 1.0+ (for the `springai` module)
-- Spring Cloud 2024.0+ (for the `feign` module)
+- Spring Boot 4.2.x (for Spring-based modules)
+- Spring AI 2.1.x (for the `springai` module)
+- Spring Cloud 2026.0.x (for the `feign` module)
 - Apache HttpClient 5 (pulled in transitively by `-httpclient5`, `-restclient`, `-resttemplate`)
 
 ## License

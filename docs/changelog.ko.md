@@ -6,11 +6,17 @@ ssrf-guard의 주요 변경 사항을 기록합니다.
 
 ## [Unreleased]
 
+## [4.0.0] — Spring Boot 4 전환과 HTTP 클라이언트 업데이트
+
+### 호환성
+
+- Java 21, Spring Boot 4.2.1, Spring Framework 7.1.1을 기준으로 모든 모듈을 빌드했습니다. Boot 3 애플리케이션은 `3.x`를 유지하세요.
+- Spring Cloud 2026.0.1과 Spring AI 2.1.1을 사용합니다. 도구 입력 검사를 Jackson 3로 옮기고 기존 오류 응답 형식을 유지했습니다.
+
 ### 변경 사항
 
-- `main`의 모든 모듈을 Java 21, Spring Boot 4.2.1, Spring Framework 7.1.1 기반의 `4.0.0-SNAPSHOT`으로 전환했습니다. Boot 3 애플리케이션은 `3.x`를 유지하세요.
-- Boot 4의 HTTP 클라이언트 모듈을 통해 RestClient, RestTemplate, WebClient 빌더에 가드를 연결합니다. Reactor Netty는 선택 의존성입니다.
-- OpenFeign은 Spring Cloud 2026.0.1, Spring AI 도구 어댑터는 2.1.1을 사용합니다. 공통 도구 입력 검사는 Jackson 3로 이관했습니다.
+- Boot 4 전용 클라이언트 모듈을 사용해 RestClient, RestTemplate, WebClient 빌더에 가드를 연결합니다. WebClient의 DNS 검사에는 가드가 설정한 Reactor Netty 커넥터가 필요합니다.
+- Apache HttpClient 5 연결 관리자가 설정된 연결 제한 시간을 적용합니다. Spring 요청 팩토리는 읽기 제한 시간을 적용합니다.
 
 ## [3.3.1] — IPv6 주소 분류와 JDK HTTP 리디렉션
 
