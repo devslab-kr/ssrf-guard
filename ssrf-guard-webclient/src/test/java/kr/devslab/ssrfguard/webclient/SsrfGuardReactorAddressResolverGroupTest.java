@@ -117,6 +117,20 @@ class SsrfGuardReactorAddressResolverGroupTest {
     }
 
     @Test
+    void filters_transition_addresses_in_both_resolver_modes() throws Exception {
+        var publicV6 = addr("64:ff9b::808:808", 443);
+        var hostname = InetSocketAddress.createUnresolved("mixed.example", 443);
+        try (var group = new SsrfGuardReactorAddressResolverGroup(
+                stubGroup(addr("::a00:5", 443), addr("64:ff9b:1::808:808", 443),
+                        addr("2001:0:808:808::80ff:fffe", 443), publicV6),
+                true, NoOpSsrfGuardMetrics.INSTANCE)) {
+            var resolver = group.getResolver(eventLoop.next());
+            assertThat(resolver.resolve(hostname).await().cause()).isInstanceOf(UnknownHostException.class);
+            assertThat(resolver.resolveAll(hostname).sync().getNow()).containsExactly(publicV6);
+        }
+    }
+
+    @Test
     void resolveAll_filters_private_keeps_public() throws Exception {
         // Multi-A scenario: host resolves to one public + one private IP.
         // Should succeed with only the public IP returned.

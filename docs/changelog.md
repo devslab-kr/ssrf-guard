@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [3.3.1] — IPv6 address classification
+
+### Security
+
+- Recheck embedded IPv4 addresses in well-known NAT64 and IPv4-compatible
+  addresses and both endpoints in Teredo. The local-use translation prefix
+  is blocked as a whole, including translations to public destinations.
+  Embedded multicast addresses now follow the same policy as ordinary IPv4.
+  Existing host and redirect policies are unchanged.
+
 ## [3.3.0] — Redirect-hop parity and scanner scheme coverage
 
 ### Security

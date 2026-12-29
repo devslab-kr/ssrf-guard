@@ -44,6 +44,20 @@ Set to `true` by default. Resolves matching any of:
 - **Any-local**: `0.0.0.0`, `::`
 - **Broadcast**: `255.255.255.255`
 
+The IPv4 checks also apply to mapped and compatible IPv6 addresses, 6to4
+and the well-known NAT64 prefix `64:ff9b::/96`. For Teredo, both the server
+and the decoded client must pass the IPv4 checks.
+
+The private-network policy rejects the entire local-use translation prefix
+`64:ff9b:1::/48`. [RFC 8215 §5](https://www.rfc-editor.org/rfc/rfc8215.html#section-5)
+allows different translation schemes in that space. An application cannot
+infer an IPv4 destination from the last 32 bits. This conservative choice
+can also block public destinations reached through a local translator.
+
+The JDK wrapper rejects the request if any answer fails the check. Apache
+HttpClient, OkHttp and Reactor's multi-address resolver retain only allowed
+candidates and reject an empty result. A URL policy alone performs no DNS lookup.
+
 Java's built-in `InetAddress.isSiteLocalAddress()` misses CGNAT, the benchmark range, and most of the IPv6 categories — `NetUtil.isPrivateOrLocal()` is hand-rolled to cover all of them.
 
 ## What ssrf-guard does NOT do

@@ -23,10 +23,10 @@ public final class NetUtil {
      *   <li>multicast and broadcast</li>
      *   <li>carrier-grade NAT ({@code 100.64.0.0/10}) and benchmark ({@code 198.18.0.0/15})</li>
      *   <li>IPv6 unique-local ({@code fc00::/7})</li>
-     *   <li>IPv4-mapped IPv6 — both the legacy form ({@code ::ffff:x.x.x.x})
-     *       and the 6to4 wrapper ({@code 2002::/16}) — get unmapped and the
-     *       embedded v4 address is re-classified, so {@code [::ffff:127.0.0.1]}
-     *       is treated as loopback, not a "public" v6 address.</li>
+     *   <li>IPv4-mapped, IPv4-compatible, 6to4 and well-known NAT64 addresses
+     *       whose embedded IPv4 address matches the same policy.</li>
+     *   <li>Local-use translation space ({@code 64:ff9b:1::/48}) and Teredo
+     *       addresses with a blocked server or decoded client address.</li>
      * </ul>
      * The list is hand-rolled rather than relying solely on
      * {@code isSiteLocalAddress()} because the JDK helper misses several
@@ -39,23 +39,29 @@ public final class NetUtil {
         if (addr.isSiteLocalAddress()) return true;
 
         if (addr instanceof Inet4Address a4) {
-            return isPrivateIpv4(a4.getAddress());
+            return isPrivateIpv4(readInt32(a4.getAddress(), 0));
         } else if (addr instanceof Inet6Address a6) {
             byte[] b = a6.getAddress();
-            // IPv4-mapped IPv6 (::ffff:x.x.x.x): bytes 0-9 are zero, 10-11 are 0xFF.
-            // Java's isLoopbackAddress() catches ::ffff:127.0.0.1 by accident, but
-            // not, say, ::ffff:10.0.0.5 (private RFC-1918 mapped). Unmap and recheck.
-            if (isIpv4MappedV6(b)) {
-                byte[] v4 = new byte[]{ b[12], b[13], b[14], b[15] };
-                return isPrivateIpv4(v4);
+            if (a6.isIPv4CompatibleAddress() || isIpv4MappedV6(b)) {
+                return isPrivateIpv4(readInt32(b, 12));
             }
-            // 6to4 prefix (2002::/16) embeds an IPv4 address in bytes 2-5. Same
-            // bypass risk: 2002:0a00::/24 wraps 10.0.0.0/8.
-            if ((b[0] & 0xFF) == 0x20 && (b[1] & 0xFF) == 0x02) {
-                byte[] v4 = new byte[]{ b[2], b[3], b[4], b[5] };
-                return isPrivateIpv4(v4);
+            int prefix = readInt32(b, 0);
+            if (prefix == 0x0064FF9B) {
+                // RFC 8215 §5: local-use 64:ff9b:1::/48 has no fixed IPv4
+                // layout. Block that /48 even when the tail looks public.
+                if (b[4] == 0 && b[5] == 1) return true;
+                // RFC 6052: only the exact well-known /96 has this layout.
+                if (readInt32(b, 4) == 0 && readInt32(b, 8) == 0) {
+                    return isPrivateIpv4(readInt32(b, 12));
+                }
             }
-            if (isAllZeroExceptLast(b) && (b[b.length - 1] == 0x01)) return true;          // ::1
+            if (prefix == 0x20010000) {
+                // RFC 4380 §4: Teredo server in cleartext, client bits inverted.
+                return isPrivateIpv4(readInt32(b, 4)) || isPrivateIpv4(~readInt32(b, 12));
+            }
+            if ((prefix >>> 16) == 0x2002) {
+                return isPrivateIpv4(readInt32(b, 2)); // 6to4
+            }
             if ((b[0] & (byte) 0xFE) == (byte) 0xFC) return true;                          // fc00::/7 ULA
             if ((b[0] == (byte) 0xFE) && ((b[1] & (byte) 0xC0) == (byte) 0x80)) return true; // fe80::/10 link-local
             return (b[0] & 0xFF) == 0xFF;                                                  // ff00::/8 multicast
@@ -68,8 +74,13 @@ public final class NetUtil {
         return (b[10] & 0xFF) == 0xFF && (b[11] & 0xFF) == 0xFF;
     }
 
-    private static boolean isPrivateIpv4(byte[] b) {
-        int i = ((b[0] & 0xFF) << 24) | ((b[1] & 0xFF) << 16) | ((b[2] & 0xFF) << 8) | (b[3] & 0xFF);
+    // Four bytes in network order, including fields at unaligned offsets.
+    private static int readInt32(byte[] b, int offset) {
+        return ((b[offset] & 0xFF) << 24) | ((b[offset + 1] & 0xFF) << 16)
+                | ((b[offset + 2] & 0xFF) << 8) | (b[offset + 3] & 0xFF);
+    }
+
+    private static boolean isPrivateIpv4(int i) {
         if (inRange(i, 0x00000000, 8)) return true;  // 0.0.0.0/8
         if (inRange(i, 0x0A000000, 8)) return true;  // 10.0.0.0/8 (RFC 1918)
         if (inRange(i, 0x64400000, 10)) return true; // 100.64.0.0/10 (CGNAT)
@@ -78,17 +89,13 @@ public final class NetUtil {
         if (inRange(i, 0xAC100000, 12)) return true; // 172.16.0.0/12 (RFC 1918)
         if (inRange(i, 0xC0A80000, 16)) return true; // 192.168.0.0/16 (RFC 1918)
         if (inRange(i, 0xC6120000, 15)) return true; // 198.18.0.0/15 (benchmark)
+        if (inRange(i, 0xE0000000, 4)) return true;  // 224.0.0.0/4 (including embedded multicast)
         return i == 0xFFFFFFFF;                      // 255.255.255.255 broadcast
     }
 
     private static boolean inRange(int ip, int base, int prefixLen) {
         int mask = (prefixLen == 0) ? 0 : ~((1 << (32 - prefixLen)) - 1);
         return (ip & mask) == (base & mask);
-    }
-
-    private static boolean isAllZeroExceptLast(byte[] b) {
-        for (int i = 0; i < b.length - 1; i++) if (b[i] != 0) return false;
-        return true;
     }
 
     /**

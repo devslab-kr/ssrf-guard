@@ -17,6 +17,10 @@ import java.util.concurrent.ExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 class SsrfGuardedHttpClientTest {
 
@@ -29,6 +33,27 @@ class SsrfGuardedHttpClientTest {
                 true,
                 NoOpSsrfGuardMetrics.INSTANCE
         );
+    }
+
+    @Test
+    void rejects_compatible_ipv6_before_sync_or_async_dispatch() {
+        String host = "::a00:5";
+        var allowed = new UrlPolicy(Set.of("https"), Set.of(-1, 443),
+                new HostPolicy(List.of(host), List.of()), false, true, NoOpSsrfGuardMetrics.INSTANCE);
+        var delegate = mock(HttpClient.class);
+        when(delegate.followRedirects()).thenReturn(HttpClient.Redirect.NEVER);
+        var safe = new SsrfGuardedHttpClient(delegate, allowed);
+        clearInvocations(delegate);
+        var req = HttpRequest.newBuilder(URI.create("https://[" + host + "]/")).build();
+        allowed.validate(req.uri());
+        assertThatExceptionOfType(SsrfGuardException.class)
+                .isThrownBy(() -> safe.send(req, HttpResponse.BodyHandlers.discarding()))
+                .matches(e -> e.reason() == BlockReason.BLOCKED_PRIVATE_IP);
+        assertThat(safe.sendAsync(req, HttpResponse.BodyHandlers.discarding()))
+                .failsWithin(java.time.Duration.ofSeconds(2))
+                .withThrowableOfType(ExecutionException.class)
+                .withCauseInstanceOf(SsrfGuardException.class);
+        verifyNoInteractions(delegate);
     }
 
     @Test
