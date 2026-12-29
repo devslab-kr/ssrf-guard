@@ -12,7 +12,7 @@
 ## 현재 상태
 
 - Maven Central의 `3.3.1`은 Spring Boot 3.5용입니다. [IPv6 주소 분류](guides/security-model.ko.md) 개선을 포함합니다.
-- `main`의 `4.0.0-SNAPSHOT`은 Java 21과 Spring Boot 4.2를 대상으로 합니다. [버전 정책](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)에 따라 Boot 3과 4의 릴리스를 구분합니다.
+- `4.0.0`은 Java 21과 Spring Boot 4.2용입니다. [버전 정책](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)에 따라 Boot 3과 4의 릴리스를 구분합니다.
 - **모듈:** core, llm, HTTP 클라이언트 어댑터 7종(RestTemplate·RestClient·
   WebClient·Feign·OkHttp·JdkHttp·HttpClient5), LLM 어댑터 2종(Spring AI·
   LangChain4j), 벤치마크
@@ -46,6 +46,8 @@
 
 | 버전 | 내용 |
 | --- | --- |
+| 4.0.0 | Spring Boot 4 클라이언트 자동 구성, Jackson 3, HTTP 연결 제한 시간 적용 |
+| 3.3.1 | IPv6 주소 분류와 JDK HTTP 리디렉션 검사 개선 |
 | 3.3.0 | 코어 `RedirectGuard`로 리다이렉트 홉 정합성. 툴 입력 스캐너가 비-`http(s)` 스킴과 프로토콜 상대 URL을 정책 전에 버리지 않게 됨. 파괴적 변경 1건 — `SsrfGuardedHttpClient`가 `Redirect.NEVER` delegate 요구 |
 | 3.2.0 | LLM 툴 입력 가드의 `scanEmbedded`. `java.net.URI`가 파싱 못 하는 툴 입력 URL이 검증을 건너뛰지 않게 됨 |
 | 3.1.1 | **보안:** LLM 툴 입력 가드의 대문자 스킴 우회 |

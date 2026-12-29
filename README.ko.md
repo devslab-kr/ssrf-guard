@@ -21,7 +21,7 @@ Registry O02
 [![codecov](https://codecov.io/gh/devslab-kr/ssrf-guard/branch/main/graph/badge.svg)](https://codecov.io/gh/devslab-kr/ssrf-guard)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Java](https://img.shields.io/badge/Java-21+-orange.svg)](https://openjdk.org/projects/jdk/21/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.x-green.svg)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.x-green.svg)](https://spring.io/projects/spring-boot)
 
 📖 **[문서 → ssrf-guard.devslab.kr](https://ssrf-guard.devslab.kr/ko/)**
 
@@ -29,7 +29,7 @@ Registry O02
 
 ## 실행 가능한 예제
 
-아래에 설명된 모든 모듈을 사용해보는 독립 Spring Boot 프로젝트들 — clone, `./gradlew bootRun`, curl. 복사-붙여넣기 안 해도 됨, 예제가 end-to-end로 wiring되어 있음 (스모크 테스트 포함).
+아래 외부 예제는 Spring Boot 3과 SSRF Guard 3.x를 사용합니다. Boot 4 프로젝트에는 아래의 4.0.0 설치 안내를 적용하세요.
 
 | 데모 | 보여주는 것 |
 | --- | --- |
@@ -48,7 +48,7 @@ Registry O02
 | 모듈 | 용도 | Spring? |
 |---|---|---|
 | **`ssrf-guard`** | 메타 — RestClient + HttpClient5 (v2.0.0 호환) | ✅ |
-| `ssrf-guard-restclient` | Spring 6.1+ `RestClient` | ✅ |
+| `ssrf-guard-restclient` | Spring 7 `RestClient` | ✅ |
 | `ssrf-guard-resttemplate` | Spring `RestTemplate` | ✅ |
 | `ssrf-guard-webclient` | Spring WebFlux `WebClient` — URL 단계 필터 + reactor-netty DNS 단계 IP 필터 (v3.1+) | ✅ |
 | `ssrf-guard-feign` | Spring Cloud OpenFeign | ✅ |
@@ -95,7 +95,7 @@ ToolCallback[] safe = SsrfGuardedToolCallbacks.wrap(raw, urlPolicy);
 
 ## 설치
 
-> 아래 설치 예시는 Maven Central에 배포된 Spring Boot 3.5용 `3.3.1`을 사용합니다. `main`은 Java 21과 Spring Boot 4.2용 `4.0.0-SNAPSHOT`을 개발 중입니다. Boot 3 프로젝트는 `3.x`를 유지하세요.
+> Spring Boot 4.2와 Java 21에서는 모든 `ssrf-guard` 모듈에 `4.0.0`을 사용하세요. Spring Boot 3.5를 유지하는 프로젝트에는 `3.3.1`을 사용하세요.
 
 ### Maven
 
@@ -103,17 +103,17 @@ ToolCallback[] safe = SsrfGuardedToolCallbacks.wrap(raw, urlPolicy);
 <dependency>
     <groupId>kr.devslab</groupId>
     <artifactId>ssrf-guard</artifactId>
-    <version>3.3.1</version>
+    <version>4.0.0</version>
 </dependency>
 ```
 
 ### Gradle (Kotlin DSL)
 
 ```kotlin
-implementation("kr.devslab:ssrf-guard:3.3.1")
+implementation("kr.devslab:ssrf-guard:4.0.0")
 ```
 
-> **v2.0.0에서 업그레이드?** 메타 `kr.devslab:ssrf-guard:3.3.1`이 v2.0.0 API 유지 — `-core`, `-httpclient5`, `-restclient`를 transitive로 끌어옴. `kr.devslab.ssrfguard.security.*`를 직접 import한 코드는 업데이트 필요 — [v3.0.0 changelog](CHANGELOG.md#300--multi-module--llm-agent-ssrf-defense) 패키지 매핑 참고.
+> 메타 패키지는 `-core`, `-httpclient5`, `-restclient`를 포함합니다. 2.x 사용자에게는 [패키지 이름 변경 안내](CHANGELOG.md#300--multi-module--llm-agent-ssrf-defense)가 필요합니다.
 
 ## 설정
 
@@ -232,12 +232,12 @@ Workers/브라우저용 runtime-agnostic guarded fetch (`guardedFetch`), 그리�
 `-llm` / `-springai` / `-langchain4j`에 대응하는 LLM tool-input URL guard
 (`guardToolInputJson`).
 
-## 요구사항 (3.3.1)
+## 요구사항 (4.0.0)
 
 - Java 21+
-- Spring Boot 3.5.x (Spring 기반 모듈)
-- Spring AI 1.0+ (`springai` 모듈)
-- Spring Cloud 2024.0+ (`feign` 모듈)
+- Spring Boot 4.2.x (Spring 기반 모듈)
+- Spring AI 2.1.x (`springai` 모듈)
+- Spring Cloud 2026.0.x (`feign` 모듈)
 - Apache HttpClient 5 (`-httpclient5`, `-restclient`, `-resttemplate`이 transitive로 끌어옴)
 
 ## 라이선스

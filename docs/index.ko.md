@@ -23,7 +23,7 @@ ssrf-guard는 작은 core(정책 + IP 분류) + HTTP 클라이언트별 모듈�
 | 모듈 | 대상 | Spring 필요? |
 |---|---|---|
 | **`ssrf-guard`** | 메타 아티팩트 — RestClient + HttpClient5 (v2.0.0 호환) | Yes |
-| `ssrf-guard-restclient` | Spring 6.1+ `RestClient` | Yes |
+| `ssrf-guard-restclient` | Spring 7 `RestClient` | Yes |
 | `ssrf-guard-resttemplate` | Spring `RestTemplate` (엔터프라이즈/레거시) | Yes |
 | `ssrf-guard-webclient` | Spring WebFlux `WebClient` — URL 단계 필터 **+** reactor-netty DNS 단계 IP 필터 (v3.1+) | Yes (WebFlux) |
 | `ssrf-guard-feign` | Spring Cloud OpenFeign | Yes (Cloud) |
@@ -85,13 +85,13 @@ WARN ssrf-guard: blocked DNS — all resolved IPs are private/loopback
 
 ## 빠른 설치
 
-Spring Boot 3.5와 `RestClient`를 쓰는 프로젝트는 배포된 `3.3.1`을 사용합니다. [설치 안내](getting-started/installation.ko.md)에서 Boot 4 개발 버전과의 차이를 확인하세요.
+아래는 Spring Boot 4.2에서 `RestClient`를 사용하는 예시입니다. Boot 3.5용 버전은 [설치 안내](getting-started/installation.ko.md)를 확인하세요.
 
 ```xml
 <dependency>
     <groupId>kr.devslab</groupId>
     <artifactId>ssrf-guard</artifactId>
-    <version>3.3.1</version>
+    <version>4.0.0</version>
 </dependency>
 ```
 

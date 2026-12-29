@@ -1,27 +1,27 @@
 # Installation
 
-The examples below use `3.3.1` from Maven Central for Spring Boot 3.5. `main` is developing `4.0.0-SNAPSHOT` for Java 21 and Spring Boot 4.2. Keep Boot 3 applications on the `3.x` line.
+For Spring Boot 4.2 and Java 21, use `4.0.0` for every `ssrf-guard` module. Use `3.3.1` for applications that remain on Spring Boot 3.5.
 
 When migrating to Boot 4, align all `ssrf-guard` modules and use the injected `RestClient.Builder`, `RestTemplateBuilder` or `WebClient.Builder`. DNS filtering with WebClient requires Reactor Netty and the guard-configured connector. The optional integrations target Spring Cloud 2026.0 and Spring AI 2.1.
 
-## Requirements (3.3.1)
+## Requirements (4.0.0)
 
 - **Java 21+**
-- **Spring Boot 3.5.x** (for the Spring-based modules)
-- For Spring AI module: **Spring AI 1.0+**
-- For Feign module: **Spring Cloud 2024.0+**
+- **Spring Boot 4.2.x** (for the Spring-based modules)
+- For Spring AI module: **Spring AI 2.1.x**
+- For Feign module: **Spring Cloud 2026.0.x**
 
 ## Picking your module
 
 ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) matching what you actually use. Most consumers want just one.
 
-=== "RestClient (Spring Boot 3.x default)"
+=== "RestClient (Spring Boot 4.2 default)"
 
     ```xml
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -33,7 +33,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-resttemplate</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -45,7 +45,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-webclient</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -57,7 +57,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-feign</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -69,7 +69,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-springai</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -81,7 +81,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-langchain4j</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -93,7 +93,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-llm</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -112,7 +112,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-jdkhttp</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -127,7 +127,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-okhttp</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -142,7 +142,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     Confirm the release is available on [Maven Central](https://central.sonatype.com/artifact/kr.devslab/ssrf-guard).
 
 !!! info "Coming from v2.0.0?"
-    The `kr.devslab:ssrf-guard` coordinate still works — it's a meta artifact that pulls in `-core`, `-httpclient5`, and `-restclient`. Most consumers can upgrade by changing the version and rebuilding. Direct imports of `kr.devslab.ssrfguard.security.*` need to be updated — see the [v3.0.0 changelog](../changelog.md#300-multi-module-llm-agent-ssrf-defense) for the package-rename mapping.
+    The aggregate coordinate remains `kr.devslab:ssrf-guard`. Choose the version that matches your Spring Boot line and review the [3.0 package renames](../changelog.md#300-multi-module-llm-agent-ssrf-defense).
 
 ## Minimal configuration
 

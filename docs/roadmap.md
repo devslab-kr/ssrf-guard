@@ -12,7 +12,7 @@ model, not the same release train.
 ## Current state
 
 - Maven Central carries `3.3.1` for Spring Boot 3.5 with updated [IPv6 classification](guides/security-model.md).
-- `main` targets Java 21 and Spring Boot 4.2 as `4.0.0-SNAPSHOT`. The [versioning policy](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md) keeps Boot 3 and Boot 4 releases separate.
+- `4.0.0` targets Java 21 and Spring Boot 4.2. The [versioning policy](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md) keeps Boot 3 and Boot 4 releases separate.
 - **Modules:** core, llm, seven HTTP-client adapters (RestTemplate,
   RestClient, WebClient, Feign, OkHttp, JdkHttp, HttpClient5), two LLM
   adapters (Spring AI, LangChain4j), plus benchmarks
@@ -50,6 +50,8 @@ which is where cross-library findings live.
 
 | Version | What |
 | --- | --- |
+| 4.0.0 | Spring Boot 4 client auto-configuration, Jackson 3 and HTTP connection timeouts |
+| 3.3.1 | IPv6 classification and JDK HTTP redirect checks |
 | 3.3.0 | Redirect-hop parity via core `RedirectGuard`; the tool-input scanner stopped dropping non-`http(s)` schemes and protocol-relative URLs before the policy saw them. One breaking change — `SsrfGuardedHttpClient` requires a `Redirect.NEVER` delegate |
 | 3.2.0 | `scanEmbedded` for the LLM tool-input guard; tool-input URLs `java.net.URI` cannot parse no longer skip validation |
 | 3.1.1 | **Security:** uppercase-scheme bypass in the LLM tool-input guard |

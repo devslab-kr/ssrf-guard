@@ -6,11 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [4.0.0] — Spring Boot 4 migration and HTTP client updates
+
+### Compatibility
+
+- **Breaking change** All modules target Java 21, Spring Boot 4.2.1 and Spring Framework 7.1.1. Keep Spring Boot 3 applications on `3.x`.
+- The optional integrations use Spring Cloud 2026.0.1 and Spring AI 2.1.1. Tool input validation uses Jackson 3 and preserves the structured error response.
+
 ### Changed
 
-- **Breaking change** All modules on `main` now target Java 21, Spring Boot 4.2.1 and Spring Framework 7.1.1 as `4.0.0-SNAPSHOT`. Keep Boot 3 applications on `3.x`.
-- Use Boot 4 HTTP client modules to apply the guard to managed RestClient, RestTemplate and WebClient builders. Reactor Netty remains optional.
-- Align OpenFeign with Spring Cloud 2026.0.1 and the Spring AI tool adapter with 2.1.1. Migrate the shared tool input guard to Jackson 3.
+- Use the dedicated Boot 4 client modules to apply the guard to managed RestClient, RestTemplate and WebClient builders. DNS filtering with WebClient requires the guard-configured Reactor Netty connector.
+- Apply the configured connection timeout through the Apache HttpClient 5 connection manager and the read timeout through the Spring request factory.
 
 ## [3.3.1] — IPv6 address classification and JDK HTTP redirects
 

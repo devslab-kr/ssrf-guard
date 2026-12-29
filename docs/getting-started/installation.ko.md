@@ -1,27 +1,27 @@
 # 설치
 
-아래 설치 예시는 Maven Central에 배포된 Spring Boot 3.5용 `3.3.1`을 사용합니다. `main`은 Java 21과 Spring Boot 4.2용 `4.0.0-SNAPSHOT`을 개발 중입니다. Boot 3 프로젝트는 `3.x`를 유지하세요.
+Spring Boot 4.2와 Java 21에서는 모든 `ssrf-guard` 모듈에 `4.0.0`을 사용하세요. Spring Boot 3.5를 유지하는 프로젝트에는 `3.3.1`을 사용하세요.
 
 Boot 4로 이관할 때는 모든 `ssrf-guard` 모듈의 버전을 맞추고 Boot가 주입한 `RestClient.Builder`, `RestTemplateBuilder` 또는 `WebClient.Builder`를 사용하세요. WebClient에서 DNS 검사를 사용하려면 Reactor Netty와 가드가 설정한 커넥터가 필요합니다. 선택 모듈은 Spring Cloud 2026.0과 Spring AI 2.1을 기준으로 검증합니다.
 
-## 요구사항 (3.3.1)
+## 요구사항 (4.0.0)
 
 - **Java 21+**
-- **Spring Boot 3.5.x** (Spring 기반 모듈)
-- Spring AI 모듈: **Spring AI 1.0+**
-- Feign 모듈: **Spring Cloud 2024.0+**
+- **Spring Boot 4.2.x** (Spring 기반 모듈)
+- Spring AI 모듈: **Spring AI 2.1.x**
+- Feign 모듈: **Spring Cloud 2026.0.x**
 
 ## 모듈 선택
 
 ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실제로 쓰는 모듈만 고르면 됩니다.
 
-=== "RestClient (Spring Boot 3.x 기본)"
+=== "RestClient (Spring Boot 4.2 기본)"
 
     ```xml
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -33,7 +33,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-resttemplate</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -45,7 +45,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-webclient</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -57,7 +57,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-feign</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -69,7 +69,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-springai</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -81,7 +81,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-langchain4j</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -93,7 +93,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-llm</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -112,7 +112,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-jdkhttp</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -127,7 +127,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-okhttp</artifactId>
-        <version>3.3.1</version>
+        <version>4.0.0</version>
     </dependency>
     ```
 
@@ -142,7 +142,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     [Maven Central](https://central.sonatype.com/artifact/kr.devslab/ssrf-guard)에서 설치할 버전의 발행 여부를 확인하세요.
 
 !!! info "v2.0.0에서 올라온다면"
-    `kr.devslab:ssrf-guard` 좌표는 여전히 동작 — 메타 아티팩트가 `-core`, `-httpclient5`, `-restclient`를 끌어옴. 대부분 버전만 올리고 다시 빌드하면 끝. `kr.devslab.ssrfguard.security.*` 직접 import한 코드는 [v3.0.0 changelog](../changelog.md#300-llm-ssrf)의 패키지 매핑 참고.
+    메타 패키지 이름은 `kr.devslab:ssrf-guard`로 유지됩니다. 먼저 Spring Boot 호환 버전을 선택하고 [3.0의 패키지 변경](../changelog.ko.md#300-llm-ssrf)을 확인하세요.
 
 ## 최소 설정
 
