@@ -53,6 +53,23 @@ git push origin v3.4.0
 그러면 `release.yml`이 Maven Central에 배포하고 changelog 섹션으로 GitHub
 Release를 만듭니다.
 
+## 워크플로가 끝난 뒤: 버전이 실제로 올라갔는지 확인
+
+`release.yml`이 초록이라고 공개된 것은 아닙니다. 배포 플러그인은 업로드만 하고
+Central의 검증을 기다리지 않으며, Central은 조직이 월간 파일 수 한도를 넘으면
+배포를 거부합니다. 2026-12-30에 4.1.0 워크플로는 통과했지만 버전은 Central에
+없었습니다. 길게는 45분을 기다린 뒤 `200`이 나오는지 확인하세요:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  https://repo1.maven.org/maven2/kr/devslab/ssrf-guard-core/4.1.0/ssrf-guard-core-4.1.0.pom
+```
+
+서명과 체크섬을 포함한 모든 파일이 한도에 잡히고, `kr.devslab` 라이브러리 전체가
+한도를 나눠 씁니다. 그래서 `gradle.properties`에서 선택 사항인 SHA-256과 SHA-512
+체크섬을 껐고, 12개 모듈의 릴리스가 600개에서 360개로 줄었습니다. 현재 사용량은
+[Usage Center](https://central.sonatype.com/publishing/usage)에서 볼 수 있습니다.
+
 ## 태그 푸시 전에
 
 로컬에서 `./gradlew build` 그린 — 한 모듈이 아니라 **전체 스위트**. 그다음 아래
