@@ -55,6 +55,25 @@ git push origin v3.4.0
 `release.yml` then publishes to Maven Central and creates the GitHub
 Release from the changelog section.
 
+## After the workflow: check that the version is really there
+
+A green `release.yml` does not prove the release is public. The publishing
+plugin uploads and returns without waiting for Central's validation, and
+Central refuses a deployment when the organization is over its monthly file
+count limit. On 2026-12-30 the 4.1.0 workflow passed while the version was
+still missing from Central. Allow up to 45 minutes, then expect `200`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  https://repo1.maven.org/maven2/kr/devslab/ssrf-guard-core/4.1.0/ssrf-guard-core-4.1.0.pom
+```
+
+Every file counts towards the limit, signatures and checksums included, and
+all `kr.devslab` libraries share it. `gradle.properties` turns off the
+optional SHA-256 and SHA-512 checksums for that reason, which makes a release
+of the 12 modules 360 files instead of 600. Current usage is in the
+[Usage Center](https://central.sonatype.com/publishing/usage).
+
 ## Before pushing the tag
 
 `./gradlew build` green locally — the whole suite, not one module. Then
