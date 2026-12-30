@@ -7,6 +7,10 @@ The source of truth for the entries below is [docs/changelog.md](docs/changelog.
 
 ## [Unreleased]
 
+## [4.1.0] — Fixes for redirect, URL-parsing and private-range bypasses
+
+> **Spring Boot 3 users:** these fixes are in the 4.x line only. `3.3.1` does not contain them.
+
 ### Security
 
 - **OkHttp: redirects bypassed the guard.** `SsrfGuardOkHttpInterceptor` is an application interceptor and OkHttp follows redirects below it, so only the first request was validated. OkHttp also never calls `Dns` for an IP-literal host, so a redirect from an allowlisted host to `http://169.254.169.254/` or `http://127.0.0.1/` was followed unchecked. Build clients with the new `SsrfGuardOkHttp.harden(builder, policy)`: it disables OkHttp's own redirect following, follows redirects in the interceptor with every hop validated before connecting (method rewriting, cross-origin credential stripping and a five-hop limit as in the JDK adapter), wraps the `Dns`, and adds `SsrfGuardSocketFactory`, a connect-time check that refuses private addresses even for IP literals. Existing `addInterceptor(new SsrfGuardOkHttpInterceptor(policy))` clients that still follow redirects now fail with `blocked_redirect` when a followed hop breaks the policy, and log a one-time warning; that check runs after the hop was requested, so move to `harden`.
@@ -196,7 +200,8 @@ semantic-release rollup. Tagged but **never published to Maven Central**.
 
 Initial public release. Tagged but **never published to Maven Central**.
 
-[Unreleased]: https://github.com/devslab-kr/ssrf-guard/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/devslab-kr/ssrf-guard/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/devslab-kr/ssrf-guard/releases/tag/v4.1.0
 [4.0.0]: https://github.com/devslab-kr/ssrf-guard/releases/tag/v4.0.0
 [3.1.0]: https://github.com/devslab-kr/ssrf-guard/releases/tag/v3.1.0
 [3.0.1]: https://github.com/devslab-kr/ssrf-guard/releases/tag/v3.0.1

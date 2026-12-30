@@ -91,7 +91,7 @@ WARN ssrf-guard: blocked DNS — all resolved IPs are private/loopback
 <dependency>
     <groupId>kr.devslab</groupId>
     <artifactId>ssrf-guard</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.0</version>
 </dependency>
 ```
 

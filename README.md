@@ -29,7 +29,7 @@ Registry O02
 
 ## Runnable examples
 
-The linked examples currently use Spring Boot 3 and SSRF Guard 3.x. For Boot 4 projects, use the 4.0.0 installation instructions below.
+The linked examples currently use Spring Boot 3 and SSRF Guard 3.x. For Boot 4 projects, use the 4.1.0 installation instructions below.
 
 | Demo | Showcases |
 | --- | --- |
@@ -119,7 +119,7 @@ By default only tool-input strings whose whole value is a URL are validated. Set
 
 ## Install
 
-> For Spring Boot 4.2 and Java 21, use `4.0.0` for every `ssrf-guard` module. Use `3.3.1` for applications that remain on Spring Boot 3.5.
+> For Spring Boot 4.2 and Java 21, use `4.1.0` for every `ssrf-guard` module. Use `3.3.1` for applications that remain on Spring Boot 3.5. The security fixes in `4.1.0` are not in `3.3.1`.
 
 ### Maven
 
@@ -127,14 +127,14 @@ By default only tool-input strings whose whole value is a URL are validated. Set
 <dependency>
     <groupId>kr.devslab</groupId>
     <artifactId>ssrf-guard</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.0</version>
 </dependency>
 ```
 
 ### Gradle (Kotlin DSL)
 
 ```kotlin
-implementation("kr.devslab:ssrf-guard:4.0.0")
+implementation("kr.devslab:ssrf-guard:4.1.0")
 ```
 
 > The aggregate artifact includes `-core`, `-httpclient5` and `-restclient`. If migrating from 2.x, also review the [package renames](CHANGELOG.md#300--multi-module--llm-agent-ssrf-defense).
@@ -256,7 +256,7 @@ guards), a runtime-agnostic guarded fetch for Cloudflare Workers / browsers
 (`guardedFetch`), and the LLM tool-input URL guard (`guardToolInputJson`) —
 the JS counterpart of `-llm` / `-springai` / `-langchain4j`.
 
-## Requirements (4.0.0)
+## Requirements (4.1.0)
 
 - Java 21+
 - Spring Boot 4.2.x (for Spring-based modules)

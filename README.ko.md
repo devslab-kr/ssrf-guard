@@ -29,7 +29,7 @@ Registry O02
 
 ## 실행 가능한 예제
 
-아래 외부 예제는 Spring Boot 3과 SSRF Guard 3.x를 사용합니다. Boot 4 프로젝트에는 아래의 4.0.0 설치 안내를 적용하세요.
+아래 외부 예제는 Spring Boot 3과 SSRF Guard 3.x를 사용합니다. Boot 4 프로젝트에는 아래의 4.1.0 설치 안내를 적용하세요.
 
 | 데모 | 보여주는 것 |
 | --- | --- |
@@ -119,7 +119,7 @@ ToolCallback[] safe = SsrfGuardedToolCallbacks.wrap(raw, urlPolicy);
 
 ## 설치
 
-> Spring Boot 4.2와 Java 21에서는 모든 `ssrf-guard` 모듈에 `4.0.0`을 사용하세요. Spring Boot 3.5를 유지하는 프로젝트에는 `3.3.1`을 사용하세요.
+> Spring Boot 4.2와 Java 21에서는 모든 `ssrf-guard` 모듈에 `4.1.0`을 사용하세요. Spring Boot 3.5를 유지하는 프로젝트에는 `3.3.1`을 사용하세요. `4.1.0`의 보안 수정은 `3.3.1`에 들어 있지 않습니다.
 
 ### Maven
 
@@ -127,14 +127,14 @@ ToolCallback[] safe = SsrfGuardedToolCallbacks.wrap(raw, urlPolicy);
 <dependency>
     <groupId>kr.devslab</groupId>
     <artifactId>ssrf-guard</artifactId>
-    <version>4.0.0</version>
+    <version>4.1.0</version>
 </dependency>
 ```
 
 ### Gradle (Kotlin DSL)
 
 ```kotlin
-implementation("kr.devslab:ssrf-guard:4.0.0")
+implementation("kr.devslab:ssrf-guard:4.1.0")
 ```
 
 > 메타 패키지는 `-core`, `-httpclient5`, `-restclient`를 포함합니다. 2.x 사용자에게는 [패키지 이름 변경 안내](CHANGELOG.md#300--multi-module--llm-agent-ssrf-defense)가 필요합니다.
@@ -256,7 +256,7 @@ Workers/브라우저용 runtime-agnostic guarded fetch (`guardedFetch`), 그리�
 `-llm` / `-springai` / `-langchain4j`에 대응하는 LLM tool-input URL guard
 (`guardToolInputJson`).
 
-## 요구사항 (4.0.0)
+## 요구사항 (4.1.0)
 
 - Java 21+
 - Spring Boot 4.2.x (Spring 기반 모듈)

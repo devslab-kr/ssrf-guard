@@ -6,6 +6,10 @@ ssrf-guard의 주요 변경 사항을 기록합니다.
 
 ## [Unreleased]
 
+## [4.1.0] — 리다이렉트, URL 해석, 사설 대역 우회 수정
+
+> **Spring Boot 3 사용자:** 이 수정은 4.x 라인에만 들어 있습니다. `3.3.1`에는 없습니다.
+
 ### 보안
 
 - **OkHttp: 리다이렉트가 가드를 우회했습니다.** `SsrfGuardOkHttpInterceptor`는 애플리케이션 인터셉터이고 OkHttp는 그 아래에서 리다이렉트를 따라가므로 첫 요청만 검증됐습니다. 또한 OkHttp는 IP 리터럴 호스트에 `Dns`를 호출하지 않아서, 허용된 호스트가 `http://169.254.169.254/`나 `http://127.0.0.1/`로 리다이렉트하면 검사 없이 따라갔습니다. 새 `SsrfGuardOkHttp.harden(builder, policy)`로 클라이언트를 만드세요. OkHttp 자체의 리다이렉트 추적을 끄고, 인터셉터가 연결 전에 홉마다 검증하면서 리다이렉트를 따라가며(메서드 변환, 교차 출처 자격 증명 헤더 제거, 5홉 제한은 JDK 어댑터와 동일), `Dns`를 감싸고, IP 리터럴이어도 사설 주소를 거부하는 연결 시점 검사 `SsrfGuardSocketFactory`를 추가합니다. 리다이렉트를 스스로 따라가는 기존 `addInterceptor(new SsrfGuardOkHttpInterceptor(policy))` 클라이언트는 이제 따라간 홉이 정책을 어기면 `blocked_redirect`로 실패하고 경고를 한 번 남깁니다. 이 검사는 홉을 요청한 뒤에 실행되므로 `harden`으로 옮기세요.

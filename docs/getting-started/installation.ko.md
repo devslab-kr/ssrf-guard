@@ -1,10 +1,10 @@
 # 설치
 
-Spring Boot 4.2와 Java 21에서는 모든 `ssrf-guard` 모듈에 `4.0.0`을 사용하세요. Spring Boot 3.5를 유지하는 프로젝트에는 `3.3.1`을 사용하세요.
+Spring Boot 4.2와 Java 21에서는 모든 `ssrf-guard` 모듈에 `4.1.0`을 사용하세요. Spring Boot 3.5를 유지하는 프로젝트에는 `3.3.1`을 사용하세요. `4.1.0`의 보안 수정은 `3.3.1`에 들어 있지 않습니다.
 
 Boot 4로 이관할 때는 모든 `ssrf-guard` 모듈의 버전을 맞추고 Boot가 주입한 `RestClient.Builder`, `RestTemplateBuilder` 또는 `WebClient.Builder`를 사용하세요. WebClient에서 DNS 검사를 사용하려면 Reactor Netty와 가드가 설정한 커넥터가 필요합니다. 선택 모듈은 Spring Cloud 2026.0과 Spring AI 2.1을 기준으로 검증합니다.
 
-## 요구사항 (4.0.0)
+## 요구사항 (4.1.0)
 
 - **Java 21+**
 - **Spring Boot 4.2.x** (Spring 기반 모듈)
@@ -21,7 +21,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -33,7 +33,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-resttemplate</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -45,7 +45,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-webclient</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -57,7 +57,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-feign</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -74,7 +74,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-springai</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -86,7 +86,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-langchain4j</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -98,7 +98,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-llm</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -117,7 +117,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-jdkhttp</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -132,7 +132,7 @@ ssrf-guard 3.0+은 HTTP 클라이언트 경계로 분리되어 있습니다. 실
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-okhttp</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
