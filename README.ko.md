@@ -37,7 +37,7 @@ Registry O02
 | [`ssrf-guard-springai-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-springai-demo) | ⭐ LLM 에이전트 SSRF 방어. 가짜 LLM 드라이버 — API 키 불필요 |
 | [`ssrf-guard-feign-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-feign-demo) | Spring Cloud OpenFeign `RequestInterceptor` 통합 |
 | [`ssrf-guard-jdkhttp-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-jdkhttp-demo) | `java.net.http.HttpClient` 래퍼 — 라이브러리 자체엔 Spring 의존성 없음 |
-| [`ssrf-guard-okhttp-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-okhttp-demo) | OkHttp `Interceptor` + `Dns` 통합 — Spring 필요 없음 |
+| [`ssrf-guard-okhttp-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-okhttp-demo) | OkHttp 통합 — Spring 필요 없음. 클라이언트는 `SsrfGuardOkHttp.harden(...)`으로 생성 |
 
 전체 인덱스: [github.com/devslab-kr/devslab-examples](https://github.com/devslab-kr/devslab-examples).
 
@@ -70,6 +70,28 @@ Registry O02
 
 resolver가 검증한 동일 `InetAddress` 배열이 HttpClient의 `Socket.connect()`에 전달됨 — TOCTOU 윈도우 닫힘.
 
+네 단계가 모두 적용되는 것은 Apache HttpClient 5 기반 모듈(`-restclient`, `-resttemplate`, `-httpclient5`)입니다. 나머지 어댑터는 각 클라이언트가 허용하는 범위까지만 막습니다:
+
+| 모듈 | URL 검사 | DNS와 사설 IP 필터 | 리다이렉트 홉 |
+|---|---|---|---|
+| `-restclient`, `-resttemplate`, `-httpclient5` | 적용 | 적용, 연결에 고정 | 재검증 |
+| `-okhttp` (`SsrfGuardOkHttp.harden(...)` 사용 시) | 적용 | 적용, IP 리터럴까지 잡는 연결 시점 검사 포함 | 연결 전에 재검증 |
+| `-jdkhttp` | 적용 | 사전 조회, 연결에 고정되지 않음 | 재검증 |
+| `-webclient` | 적용 | Reactor Netty 커넥터 사용 시 적용 | 기본값으로 따라가지 않음 |
+| `-feign` | 적용 | 사전 조회, 연결에 고정되지 않음 | **재검증하지 않음**: 하위 클라이언트의 리다이렉트를 끄세요 |
+
+각 한계는 [보안 모델](https://ssrf-guard.devslab.kr/ko/guides/security-model/)에 자세히 적혀 있습니다.
+
+### OkHttp
+
+```java
+OkHttpClient client = SsrfGuardOkHttp
+    .harden(new OkHttpClient.Builder(), urlPolicy)
+    .build();
+```
+
+`harden`은 OkHttp 자체의 리다이렉트 추적을 끄고 인터셉터, `Dns` 가드, 연결 시점 소켓 검사를 설치합니다. 리다이렉트를 스스로 따라가는 클라이언트에 `new SsrfGuardOkHttpInterceptor(urlPolicy)`만 추가하면 OkHttp가 리다이렉트 홉을 요청하기 전에 검증하지 못합니다.
+
 ## Spring AI 툴 콜 — 새로운 SSRF 표면
 
 LLM 에이전트가 URL을 툴 인자로 받으면 기본적으로 SSRF 벡터:
@@ -90,6 +112,8 @@ ToolCallback[] safe = SsrfGuardedToolCallbacks.wrap(raw, urlPolicy);
 ```
 
 자동 설정으로 — 모든 `@Bean ToolCallback`이 `BeanPostProcessor`로 자동 wrap.
+
+자동으로 감싸는 대상은 `ToolCallback` 빈뿐입니다. `ToolCallbackProvider` 빈, `ChatClient`에 `.tools(obj)`로 넘긴 `@Tool` 메서드, 인라인으로 만든 콜백은 `ToolCallback` 빈이 되지 않으므로 위 예시처럼 직접 감싸야 합니다. LangChain4j도 같습니다. `ToolExecutor` 빈은 감싸지만 `AiServices`에 넘긴 `@Tool` 메서드 빈 클래스는 감싸지 않습니다.
 
 기본값으로는 툴 입력 문자열 전체가 URL인 경우만 검증합니다. `ssrf.guard.llm.scan-embedded=true`를 설정하면 문장 중간에 묻힌 URL(`"summarize http://169.254.169.254/ please"`)까지 탐지 — 프롬프트 인젝션 지시문이 취하는 전형적인 형태입니다. 트레이드오프는 [설정 가이드](https://ssrf-guard.devslab.kr/ko/guides/configuration/) 참고.
 

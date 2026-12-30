@@ -20,31 +20,43 @@ model, not the same release train.
 
 ## Next
 
-**One named piece of work: OkHttp redirect hops.**
+**OkHttp redirect hops: fixed on `main`, not yet released.**
 
 3.3.0 gave every hop the same checks as the first request, through a
 single core definition ([`RedirectGuard`](https://github.com/devslab-kr/ssrf-guard/blob/main/ssrf-guard-core/src/main/java/kr/devslab/ssrfguard/core/RedirectGuard.java)),
-for `jdkhttp` and `httpclient5`. **OkHttp was left out**, and the reason is
-worth reading before anyone tries again:
+for `jdkhttp` and `httpclient5`. OkHttp was left out, and this page used to
+describe what remained as narrow. That was wrong, and it is corrected here:
 
-- Its `Dns` layer still re-checks the host allowlist and private IPs on
-  every hop, so the narrow residual risk is the **same allowlisted host**
-  on another port or scheme, or with userinfo — not a route to an internal
-  address.
+- The earlier text said the `Dns` layer re-checks the host allowlist and
+  private IPs on every hop, so a redirect could not reach an internal
+  address. **OkHttp does not call `Dns` for an IP-literal host.** A redirect
+  from an allowlisted host to `http://169.254.169.254/` or
+  `http://127.0.0.1/` was followed with no check from the interceptor or
+  the `Dns` guard, in every release through 4.0.0. A redirect to a host
+  name outside the allowlist was also followed when the `Dns` guard was not
+  installed.
 - **A network interceptor is not the seam.** OkHttp invokes those *after*
   the connection is established. An attempt failed with
   `SocketException: Network is unreachable` against a metadata address —
   the socket had already opened. For SSRF the connection *is* the attack,
   so that fix would have looked right in review and been wrong.
-- Closing it properly needs the treatment `jdkhttp` got: disable OkHttp's
-  own redirect following and drive the loop, re-validating each hop
-  through `RedirectGuard`. That changes the adapter's contract, so it
-  belongs in its own release rather than stacked on one that already
-  carries a breaking change.
+- The fix is the treatment `jdkhttp` got. `SsrfGuardOkHttp.harden(...)`
+  disables OkHttp's own redirect following, the interceptor drives the loop
+  and re-validates each hop through `RedirectGuard` before connecting, and
+  a socket factory refuses private addresses at connect time so IP literals
+  are covered whatever the resolver saw.
+- Clients that only add `SsrfGuardOkHttpInterceptor` keep working, and a
+  redirect hop that breaks the policy now fails the call when the response
+  returns. That is after the hop was requested, so those clients should move
+  to `harden`.
 
-Tracked in the sibling's
-[parity audit](https://github.com/devslab-kr/ssrf-guard-js/blob/main/docs/parity.md),
-which is where cross-library findings live.
+Still open after this: Feign has no connection-level seam at all (URL check
+and a pre-flight DNS lookup only, redirects not re-validated), and the JDK
+wrapper's DNS check is a pre-flight lookup rather than a pinned connection.
+Both are documented in the [security model](guides/security-model.md).
+
+Cross-library findings are tracked in the sibling's
+[parity audit](https://github.com/devslab-kr/ssrf-guard-js/blob/main/docs/parity.md).
 
 ## Shipped
 

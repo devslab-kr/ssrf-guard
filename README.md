@@ -37,7 +37,7 @@ The linked examples currently use Spring Boot 3 and SSRF Guard 3.x. For Boot 4 p
 | [`ssrf-guard-springai-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-springai-demo) | ⭐ LLM agent SSRF defense. Fake-LLM driver, no API key needed |
 | [`ssrf-guard-feign-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-feign-demo) | Spring Cloud OpenFeign `RequestInterceptor` integration |
 | [`ssrf-guard-jdkhttp-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-jdkhttp-demo) | `java.net.http.HttpClient` wrapper — no Spring dependency on the library itself |
-| [`ssrf-guard-okhttp-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-okhttp-demo) | OkHttp `Interceptor` + `Dns` integration — also no Spring |
+| [`ssrf-guard-okhttp-demo`](https://github.com/devslab-kr/devslab-examples/tree/main/ssrf-guard-okhttp-demo) | OkHttp integration — also no Spring. Build the client with `SsrfGuardOkHttp.harden(...)` |
 
 Full index at [github.com/devslab-kr/devslab-examples](https://github.com/devslab-kr/devslab-examples).
 
@@ -70,6 +70,28 @@ Every outbound HTTP call from your service runs through a four-layer SSRF filter
 
 The same `InetAddress` array the resolver validated is what HttpClient hands to `Socket.connect()` — TOCTOU window closed.
 
+All four layers apply to the Apache HttpClient 5 based modules (`-restclient`, `-resttemplate`, `-httpclient5`). The other adapters cover what their client lets them reach:
+
+| Module | URL check | DNS and private-IP filter | Redirect hops |
+|---|---|---|---|
+| `-restclient`, `-resttemplate`, `-httpclient5` | Yes | Yes, pinned to the connection | Re-validated |
+| `-okhttp` via `SsrfGuardOkHttp.harden(...)` | Yes | Yes, plus a connect-time check that also covers IP literals | Re-validated before connecting |
+| `-jdkhttp` | Yes | Pre-flight lookup, not pinned | Re-validated |
+| `-webclient` | Yes | Yes with the Reactor Netty connector | Not followed by default |
+| `-feign` | Yes | Pre-flight lookup, not pinned | **Not re-validated**: turn redirects off in the underlying client |
+
+The [security model](https://ssrf-guard.devslab.kr/guides/security-model/) spells out each limit.
+
+### OkHttp
+
+```java
+OkHttpClient client = SsrfGuardOkHttp
+    .harden(new OkHttpClient.Builder(), urlPolicy)
+    .build();
+```
+
+`harden` turns off OkHttp's own redirect following and installs the interceptor, the `Dns` guard and a connect-time socket check. Adding only `new SsrfGuardOkHttpInterceptor(urlPolicy)` to a client that follows redirects itself does not validate redirect hops before OkHttp requests them.
+
 ## Spring AI tool calls — the new SSRF surface
 
 LLM agents that take URLs as tool arguments are SSRF vectors by default:
@@ -90,6 +112,8 @@ ToolCallback[] safe = SsrfGuardedToolCallbacks.wrap(raw, urlPolicy);
 ```
 
 Auto-config picks it up — any `@Bean ToolCallback` gets wrapped via a `BeanPostProcessor`.
+
+Only `ToolCallback` beans are wrapped automatically. A `ToolCallbackProvider` bean, `@Tool` methods passed to `ChatClient` with `.tools(obj)`, and callbacks created inline never become `ToolCallback` beans, so wrap those yourself as shown above. The same holds for LangChain4j: `ToolExecutor` beans are wrapped, a bean class with `@Tool` methods handed to `AiServices` is not.
 
 By default only tool-input strings whose whole value is a URL are validated. Set `ssrf.guard.llm.scan-embedded=true` to also catch URLs buried mid-sentence (`"summarize http://169.254.169.254/ please"`) — the shape a prompt-injected instruction typically takes. See the [configuration guide](https://ssrf-guard.devslab.kr/guides/configuration/) for the trade-off.
 

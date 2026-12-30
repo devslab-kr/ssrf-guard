@@ -157,4 +157,18 @@ class UrlPolicyTest {
         );
         assertThatNoException().isThrownBy(() -> p.validate(URI.create("http://203.0.113.5/")));
     }
+
+    @Test
+    void overlong_dns_label_is_a_blocked_host_not_an_illegal_argument() {
+        // IDN.toASCII throws IllegalArgumentException for a 64-character
+        // label. That used to escape validate() as-is, past every caller
+        // that only handles SsrfGuardException.
+        UrlPolicy p = policy(new HostPolicy(List.of("api.example.com"), List.of("example.com")));
+        URI uri = URI.create("https://" + "a".repeat(64) + ".example.com/");
+        assertThatExceptionOfType(SsrfGuardException.class)
+                .isThrownBy(() -> p.validate(uri))
+                .matches(e -> e.reason() == BlockReason.BLOCKED_HOST);
+        assertThat(registry.counter("ssrf_guard_blocked_total",
+                "reason", "blocked_host", "scheme", "https").count()).isEqualTo(1.0);
+    }
 }

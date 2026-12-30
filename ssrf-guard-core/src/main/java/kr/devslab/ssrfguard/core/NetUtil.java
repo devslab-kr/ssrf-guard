@@ -21,11 +21,13 @@ public final class NetUtil {
      *   <li>loopback ({@code 127.0.0.0/8}, {@code ::1})</li>
      *   <li>link-local ({@code 169.254.0.0/16} — incl. AWS metadata {@code 169.254.169.254}; {@code fe80::/10})</li>
      *   <li>RFC-1918 site-local + the {@code 0.0.0.0/8} wildcard range</li>
-     *   <li>multicast and broadcast</li>
-     *   <li>carrier-grade NAT ({@code 100.64.0.0/10}) and benchmark ({@code 198.18.0.0/15})</li>
+     *   <li>multicast, broadcast and the reserved {@code 240.0.0.0/4} block</li>
+     *   <li>carrier-grade NAT ({@code 100.64.0.0/10}), benchmark ({@code 198.18.0.0/15})
+     *       and IETF protocol assignments ({@code 192.0.0.0/24})</li>
      *   <li>IPv6 unique-local ({@code fc00::/7})</li>
-     *   <li>IPv4-mapped, IPv4-compatible, 6to4 and well-known NAT64 addresses
-     *       whose embedded IPv4 address matches the same policy.</li>
+     *   <li>IPv4-mapped, IPv4-translated ({@code ::ffff:0:0:0/96}), IPv4-compatible,
+     *       6to4 and well-known NAT64 addresses whose embedded IPv4 address
+     *       matches the same policy.</li>
      *   <li>Local-use translation space ({@code 64:ff9b:1::/48}) and Teredo
      *       addresses with a blocked server or decoded client address.</li>
      * </ul>
@@ -43,7 +45,7 @@ public final class NetUtil {
             return isPrivateIpv4(readInt32(a4.getAddress(), 0));
         } else if (addr instanceof Inet6Address a6) {
             byte[] b = a6.getAddress();
-            if (a6.isIPv4CompatibleAddress() || isIpv4MappedV6(b)) {
+            if (a6.isIPv4CompatibleAddress() || isIpv4MappedV6(b) || isIpv4TranslatedV6(b)) {
                 return isPrivateIpv4(readInt32(b, 12));
             }
             int prefix = readInt32(b, 0);
@@ -75,6 +77,13 @@ public final class NetUtil {
         return (b[10] & 0xFF) == 0xFF && (b[11] & 0xFF) == 0xFF;
     }
 
+    // RFC 2765 section 2.1 / RFC 7915: ::ffff:0:a.b.c.d. A SIIT translator on the
+    // path delivers these to the embedded IPv4 address.
+    private static boolean isIpv4TranslatedV6(byte[] b) {
+        for (int i = 0; i < 8; i++) if (b[i] != 0) return false;
+        return (b[8] & 0xFF) == 0xFF && (b[9] & 0xFF) == 0xFF && b[10] == 0 && b[11] == 0;
+    }
+
     // Four bytes in network order, including fields at unaligned offsets.
     private static int readInt32(byte[] b, int offset) {
         return ((b[offset] & 0xFF) << 24) | ((b[offset + 1] & 0xFF) << 16)
@@ -88,10 +97,11 @@ public final class NetUtil {
         if (inRange(i, 0x7F000000, 8)) return true;  // 127.0.0.0/8 loopback
         if (inRange(i, 0xA9FE0000, 16)) return true; // 169.254.0.0/16 link-local
         if (inRange(i, 0xAC100000, 12)) return true; // 172.16.0.0/12 (RFC 1918)
+        if (inRange(i, 0xC0000000, 24)) return true; // 192.0.0.0/24 (IETF protocol assignments)
         if (inRange(i, 0xC0A80000, 16)) return true; // 192.168.0.0/16 (RFC 1918)
         if (inRange(i, 0xC6120000, 15)) return true; // 198.18.0.0/15 (benchmark)
         if (inRange(i, 0xE0000000, 4)) return true;  // 224.0.0.0/4 (including embedded multicast)
-        return i == 0xFFFFFFFF;                      // 255.255.255.255 broadcast
+        return inRange(i, 0xF0000000, 4);            // 240.0.0.0/4 reserved, incl. 255.255.255.255 broadcast
     }
 
     private static boolean inRange(int ip, int base, int prefixLen) {
@@ -107,6 +117,11 @@ public final class NetUtil {
      * <p>Trims a trailing dot ({@code example.com.} → {@code example.com}) so
      * an attacker can't sneak the FQDN absolute form past a string-equality
      * whitelist.
+     *
+     * @throws IllegalArgumentException when the host is not a valid IDN, for
+     *         example a label longer than 63 characters. Request-time callers
+     *         that must not leak this use {@link #hostMatches}, which treats
+     *         such a host as matching nothing.
      */
     public static String normalizeHost(String host) {
         if (host == null) return null;
@@ -139,7 +154,16 @@ public final class NetUtil {
      */
     public static boolean hostMatches(String host, Iterable<String> exactHosts, Iterable<String> suffixes) {
         if (host == null) return false;
-        String h = normalizeHost(host);
+        String h;
+        try {
+            h = normalizeHost(host);
+        } catch (IllegalArgumentException e) {
+            // IDN.toASCII refuses the host (a label over 63 characters, a
+            // disallowed code point). No allowlist entry can equal a name
+            // that is not a valid host, so it matches nothing and the caller
+            // reports an ordinary blocked host instead of leaking this.
+            return false;
+        }
         for (String e : exactHosts) {
             if (h.equals(normalizeHost(e))) return true;
         }

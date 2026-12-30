@@ -77,4 +77,18 @@ class SsrfGuardExchangeFilterFunctionTest {
                 .expectErrorMatches(e -> e instanceof SsrfGuardException sg && sg.reason() == BlockReason.BLOCKED_USERINFO)
                 .verify();
     }
+
+    @Test
+    void overlong_dns_label_surfaces_as_a_blocked_host_error_signal() {
+        // IDN.toASCII throws IllegalArgumentException on a 64-character
+        // label. Subscribers that handle SsrfGuardException must see that
+        // type, not a raw IllegalArgumentException.
+        SsrfGuardExchangeFilterFunction f = new SsrfGuardExchangeFilterFunction(policy(List.of("api.example.com")));
+        ClientRequest req = ClientRequest.create(GET,
+                URI.create("https://" + "a".repeat(64) + ".example.com/")).build();
+
+        StepVerifier.create(f.filter(req, NEXT))
+                .expectErrorMatches(e -> e instanceof SsrfGuardException sg && sg.reason() == BlockReason.BLOCKED_HOST)
+                .verify();
+    }
 }

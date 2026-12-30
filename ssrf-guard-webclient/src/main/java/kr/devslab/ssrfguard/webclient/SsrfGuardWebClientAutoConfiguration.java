@@ -1,5 +1,6 @@
 package kr.devslab.ssrfguard.webclient;
 
+import io.netty.channel.ChannelOption;
 import kr.devslab.ssrfguard.core.HostPolicy;
 import kr.devslab.ssrfguard.core.NoOpSsrfGuardMetrics;
 import kr.devslab.ssrfguard.core.SsrfGuardMetrics;
@@ -17,6 +18,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
+
+import java.time.Duration;
 
 /**
  * Auto-configuration that wires the SSRF defenses into Spring Boot's
@@ -42,6 +45,10 @@ import reactor.netty.http.client.HttpClient;
  *       (Jetty Reactive, Helidon) skip the connector wiring without
  *       breaking the URL-time defense.</li>
  * </ol>
+ *
+ * <p>The auto-built connector also applies {@code ssrf.guard.connect-timeout}
+ * and {@code ssrf.guard.read-timeout} (as Reactor Netty's response timeout).
+ * A consumer-supplied {@code ReactorClientHttpConnector} keeps its own.
  *
  * <p>Metrics: Micrometer-backed when {@code micrometer-core} is on the
  * classpath ({@link MetricsConfiguration} below); no-op otherwise. The
@@ -127,9 +134,32 @@ public class SsrfGuardWebClientAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         ReactorClientHttpConnector ssrfReactorClientHttpConnector(
-                SsrfGuardReactorAddressResolverGroup resolverGroup) {
+                SsrfGuardReactorAddressResolverGroup resolverGroup,
+                SsrfGuardProperties props) {
+            return new ReactorClientHttpConnector(guardedHttpClient(resolverGroup, props));
+        }
+
+        /**
+         * Reactor Netty has no response timeout by default and a 30 second
+         * connect timeout, so without these a guarded {@code WebClient}
+         * ignored {@code ssrf.guard.connect-timeout} and
+         * {@code ssrf.guard.read-timeout} and could be held open
+         * indefinitely by a slow target. A zero or negative duration leaves
+         * the Reactor Netty default in place.
+         */
+        static HttpClient guardedHttpClient(SsrfGuardReactorAddressResolverGroup resolverGroup,
+                                            SsrfGuardProperties props) {
             HttpClient httpClient = HttpClient.create().resolver(resolverGroup);
-            return new ReactorClientHttpConnector(httpClient);
+            Duration connect = props.getConnectTimeout();
+            if (connect != null && !connect.isZero() && !connect.isNegative()) {
+                httpClient = httpClient.option(ChannelOption.CONNECT_TIMEOUT_MILLIS,
+                        (int) Math.min(connect.toMillis(), Integer.MAX_VALUE));
+            }
+            Duration read = props.getReadTimeout();
+            if (read != null && !read.isZero() && !read.isNegative()) {
+                httpClient = httpClient.responseTimeout(read);
+            }
+            return httpClient;
         }
     }
 

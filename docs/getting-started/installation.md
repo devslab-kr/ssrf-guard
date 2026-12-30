@@ -63,6 +63,11 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
 
     Registers a `feign.RequestInterceptor` — Spring Cloud OpenFeign auto-applies it to every `@FeignClient`.
 
+    The interceptor validates the URL Feign will actually send, including an absolute URL passed as a `URI` method parameter, and with `block-private-networks` on it resolves the host first and refuses private answers (`ssrf.guard.feign.preflight-dns-check=false` turns only that lookup off).
+
+    !!! warning "Limits of an interceptor"
+        Feign's interceptor is not its transport. The underlying client resolves the host again when it connects, so the DNS check is not pinned to the connection, and **redirects followed by that client are not re-validated**. Disable redirect following for guarded clients (`spring.cloud.openfeign.client.config.default.follow-redirects=false`).
+
 === "Spring AI tool calls"
 
     ```xml
@@ -73,7 +78,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     </dependency>
     ```
 
-    Wraps every `ToolCallback` bean with URL-argument validation. The defining new SSRF surface — LLM agents that take a URL as a parameter and fetch it. v3.1+ delegates to `ssrf-guard-llm` (the framework-agnostic core); same public API.
+    Wraps every `ToolCallback` bean with URL-argument validation. Only beans: a `ToolCallbackProvider` bean, `@Tool` methods passed to `ChatClient` with `.tools(obj)`, and callbacks created inline are not wrapped automatically, so wrap those with `SsrfGuardedToolCallbacks.wrap(...)`. The defining new SSRF surface — LLM agents that take a URL as a parameter and fetch it. v3.1+ delegates to `ssrf-guard-llm` (the framework-agnostic core); same public API.
 
 === "LangChain4j tool execution"
 
@@ -85,7 +90,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     </dependency>
     ```
 
-    Same threat model as the Spring AI tab — different framework. Wraps every `ToolExecutor` bean. Useful when your LangChain4j tools are Spring beans (auto-wrapped by `BeanPostProcessor`); for programmatic / non-Spring use, the `SsrfGuardedToolExecutors.wrap(...)` helpers cover the `AiServices.builder(...).tools(Map<ToolSpecification, ToolExecutor>)` shape.
+    Same threat model as the Spring AI tab — different framework. Wraps every `ToolExecutor` bean. Useful when your LangChain4j tools are registered as `ToolExecutor` Spring beans (auto-wrapped by `BeanPostProcessor`). A bean class with `@Tool` methods is **not** wrapped, because `AiServices` builds those executors internally; for that style and for programmatic / non-Spring use, the `SsrfGuardedToolExecutors.wrap(...)` helpers cover the `AiServices.builder(...).tools(Map<ToolSpecification, ToolExecutor>)` shape.
 
 === "Custom tool dispatcher (no framework)"
 
@@ -132,11 +137,17 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     ```
 
     ```java
-    OkHttpClient client = new OkHttpClient.Builder()
-        .addInterceptor(new SsrfGuardOkHttpInterceptor(urlPolicy))
-        .dns(new SsrfGuardOkHttpDns(hostPolicy, true))
+    OkHttpClient client = SsrfGuardOkHttp
+        .harden(new OkHttpClient.Builder(), urlPolicy)
         .build();
     ```
+
+    `harden` is the supported setup. It turns off OkHttp's own redirect following (`followRedirects(false)`, `followSslRedirects(false)`), adds the interceptor that follows redirects itself and validates every hop **before** connecting, wraps the `Dns`, and installs a socket factory that refuses private addresses at connect time. OkHttp never consults `Dns` for an IP-literal host, so that last layer is what covers literals. Call it last on the builder and do not re-enable redirects afterwards.
+
+    Overloads take `blockPrivateNetworks`, `followRedirects` and `maxRedirects` (default 5). A builder that already has a custom `SocketFactory` is refused with an explanation.
+
+    !!! warning "Adding only the interceptor is not enough"
+        `new OkHttpClient.Builder().addInterceptor(new SsrfGuardOkHttpInterceptor(urlPolicy))` on a client that still follows redirects leaves redirect hops unchecked until OkHttp has already requested them. The interceptor then fails the call with `blocked_redirect` and logs a one-time warning, which limits the damage but does not prevent the request. Switch to `harden`.
 
 !!! tip "Latest version"
     Confirm the release is available on [Maven Central](https://central.sonatype.com/artifact/kr.devslab/ssrf-guard).

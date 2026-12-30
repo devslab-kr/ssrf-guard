@@ -20,27 +20,39 @@
 
 ## 다음
 
-**이름이 붙은 작업 하나: OkHttp 리다이렉트 홉.**
+**OkHttp 리다이렉트 홉: `main`에서 수정됨, 아직 릴리스 전.**
 
 3.3.0이 코어의 단일 정의([`RedirectGuard`](https://github.com/devslab-kr/ssrf-guard/blob/main/ssrf-guard-core/src/main/java/kr/devslab/ssrfguard/core/RedirectGuard.java))로
-모든 홉에 첫 요청과 같은 검사를 주었다 — `jdkhttp`와 `httpclient5`에 대해서.
-**OkHttp는 빠졌고**, 다시 시도하기 전에 이유를 읽을 값어치가 있다:
+모든 홉에 첫 요청과 같은 검사를 주었다. 대상은 `jdkhttp`와 `httpclient5`였다.
+OkHttp는 빠졌고, 이 페이지는 남은 위험이 좁다고 적어 두었다. 그 설명은 틀렸고
+여기서 바로잡는다:
 
-- `Dns` 계층이 홉마다 호스트 허용 목록과 사설 IP는 여전히 재검사한다. 그래서
-  좁은 잔여 위험은 **허용된 같은 호스트**의 다른 포트·스킴이거나 userinfo가
-  붙은 경우이지, 내부 주소로 가는 경로가 아니다.
+- 이전 글은 `Dns` 계층이 홉마다 호스트 허용 목록과 사설 IP를 재검사하므로
+  리다이렉트로는 내부 주소에 닿을 수 없다고 했다. **OkHttp는 IP 리터럴 호스트에
+  `Dns`를 호출하지 않는다.** 허용된 호스트에서 `http://169.254.169.254/`나
+  `http://127.0.0.1/`로 가는 리다이렉트는 4.0.0까지의 모든 릴리스에서 인터셉터와
+  `Dns` 가드 어느 쪽의 검사도 받지 않고 따라갔다. `Dns` 가드를 설치하지 않은
+  경우에는 허용 목록 밖 호스트 이름으로 가는 리다이렉트도 따라갔다.
 - **network interceptor는 그 이음매가 아니다.** OkHttp는 그걸 **연결이 맺어진
   뒤에** 호출한다. 메타데이터 주소를 상대로 한 시도가
-  `SocketException: Network is unreachable`로 실패했다 — 소켓이 이미 열렸다는
+  `SocketException: Network is unreachable`로 실패했다. 소켓이 이미 열렸다는
   뜻이다. SSRF에서는 **연결 자체가 공격**이므로, 그 수정은 리뷰에서 옳아 보였을
   것이고 틀렸을 것이다.
-- 제대로 닫으려면 `jdkhttp`가 받은 처리가 필요하다: OkHttp 자신의 리다이렉트
-  추적을 끄고 루프를 직접 돌리며 홉마다 `RedirectGuard`로 재검증. 그건 어댑터의
-  계약을 바꾸므로, 이미 파괴적 변경을 실은 릴리스에 얹지 말고 자기 릴리스로 낸다.
+- 수정은 `jdkhttp`가 받은 처리와 같다. `SsrfGuardOkHttp.harden(...)`이 OkHttp
+  자신의 리다이렉트 추적을 끄고, 인터셉터가 루프를 직접 돌리며 연결 전에 홉마다
+  `RedirectGuard`로 재검증하고, 소켓 팩토리가 연결 시점에 사설 주소를 거부해서
+  resolver가 무엇을 보았든 IP 리터럴까지 막는다.
+- `SsrfGuardOkHttpInterceptor`만 추가한 클라이언트도 계속 동작하며, 이제 정책을
+  어기는 리다이렉트 홉이 있으면 응답이 돌아올 때 호출이 실패한다. 다만 그 시점은
+  홉을 이미 요청한 뒤이므로 이런 클라이언트는 `harden`으로 옮겨야 한다.
 
-교차 라이브러리 발견이 사는 곳인 자매의
+이후에도 남는 것: Feign에는 연결 단계 이음매가 아예 없고(URL 검사와 사전 DNS
+조회뿐이며 리다이렉트는 재검증하지 않음), JDK 래퍼의 DNS 검사는 연결에 고정되지
+않는 사전 조회다. 둘 다 [보안 모델](guides/security-model.md)에 적혀 있다.
+
+교차 라이브러리 발견은 자매의
 [정합성 감사](https://github.com/devslab-kr/ssrf-guard-js/blob/main/docs/parity.ko.md)에
-기록돼 있다.
+기록한다.
 
 ## 출시 완료
 

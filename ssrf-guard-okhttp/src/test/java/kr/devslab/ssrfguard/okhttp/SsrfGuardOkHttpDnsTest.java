@@ -56,4 +56,28 @@ class SsrfGuardOkHttpDnsTest {
                 false);
         assertThat(dns.lookup("localhost")).isNotEmpty();
     }
+
+    @Test
+    void host_name_with_an_overlong_label_is_an_unknown_host_not_an_illegal_argument() {
+        SsrfGuardOkHttpDns dns = new SsrfGuardOkHttpDns(
+                new HostPolicy(List.of("api.example.com"), List.of("example.com")), true);
+        assertThatExceptionOfType(UnknownHostException.class)
+                .isThrownBy(() -> dns.lookup("a".repeat(64) + ".example.com"))
+                .withMessageContaining("Invalid host name");
+    }
+
+    @Test
+    void answers_from_a_delegate_resolver_go_through_the_same_filters() throws Exception {
+        InetAddress internal = InetAddress.getByAddress(new byte[]{10, 0, 0, 5});
+        InetAddress external = InetAddress.getByAddress(new byte[]{93, (byte) 184, (byte) 216, 34});
+        okhttp3.Dns delegate = host -> List.of(internal, external);
+        var hosts = new HostPolicy(List.of("api.example.com"), List.of());
+
+        var dns = new SsrfGuardOkHttpDns(hosts, true, NoOpSsrfGuardMetrics.INSTANCE, delegate);
+        assertThat(dns.lookup("api.example.com")).containsExactly(external);
+        // The allowlist still comes first: the delegate is never asked.
+        assertThatExceptionOfType(UnknownHostException.class)
+                .isThrownBy(() -> dns.lookup("evil.example"))
+                .withMessageContaining("Host not in whitelist");
+    }
 }

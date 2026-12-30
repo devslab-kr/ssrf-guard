@@ -6,6 +6,39 @@ ssrf-guard의 주요 변경 사항을 기록합니다.
 
 ## [Unreleased]
 
+### 보안
+
+- **OkHttp: 리다이렉트가 가드를 우회했습니다.** `SsrfGuardOkHttpInterceptor`는 애플리케이션 인터셉터이고 OkHttp는 그 아래에서 리다이렉트를 따라가므로 첫 요청만 검증됐습니다. 또한 OkHttp는 IP 리터럴 호스트에 `Dns`를 호출하지 않아서, 허용된 호스트가 `http://169.254.169.254/`나 `http://127.0.0.1/`로 리다이렉트하면 검사 없이 따라갔습니다. 새 `SsrfGuardOkHttp.harden(builder, policy)`로 클라이언트를 만드세요. OkHttp 자체의 리다이렉트 추적을 끄고, 인터셉터가 연결 전에 홉마다 검증하면서 리다이렉트를 따라가며(메서드 변환, 교차 출처 자격 증명 헤더 제거, 5홉 제한은 JDK 어댑터와 동일), `Dns`를 감싸고, IP 리터럴이어도 사설 주소를 거부하는 연결 시점 검사 `SsrfGuardSocketFactory`를 추가합니다. 리다이렉트를 스스로 따라가는 기존 `addInterceptor(new SsrfGuardOkHttpInterceptor(policy))` 클라이언트는 이제 따라간 홉이 정책을 어기면 `blocked_redirect`로 실패하고 경고를 한 번 남깁니다. 이 검사는 홉을 요청한 뒤에 실행되므로 `harden`으로 옮기세요.
+- **Feign: 인터셉터가 다른 URL을 검증했고, 파싱하지 못한 URL은 건너뛰었습니다.** `URI` 메서드 파라미터로 절대 URL을 넘기면 Feign은 정적 타깃을 무시하는데, 인터셉터는 `타깃 + url`을 검증했습니다. 그 문자열은 허용된 호스트로 읽히는데 실제 요청은 다른 곳으로 갈 수 있었습니다. 파싱에 실패한 URL은 그대로 통과했습니다. 이제 Feign이 실제로 보내는 URL을 검증하고, 파싱할 수 없는 URL은 `blocked_other`로 차단합니다.
+- **툴 입력 스캐너: `java.net.URI`가 읽지 못하는 URL 모양 값을 건너뛰었습니다.** `http://169.254.169.254\@api.example.com/` 같은 값을 이제 `blocked_host`로 차단합니다. 경로 앞의 백슬래시는 파서마다 가리키는 호스트가 달라서 그대로 거부합니다.
+- **툴 입력 스캐너: 관대한 URL 표기를 수집하지 않았습니다.** `http:/host`, `http:\\host`, `http:host`, 앞뒤의 유니코드 공백과 제어 문자, 값 안의 탭이나 줄바꿈을 이제 정규화해서 검증합니다. 대상 스킴은 `http`, `https`, `ws`, `wss`, `ftp`이고 값 전체 검사와 `scan-embedded` 검사에 모두 적용됩니다. `mailto:`, `urn:`, `data:`는 계속 무시합니다.
+- **툴 입력 스캐너: `url:` 또는 `jar:` 접두사 뒤의 URL을 수집하지 않았습니다.** `java.net.URL`은 앞의 `url:`을 버리고, `jar:` 핸들러는 `!/` 앞에 적힌 아카이브를 내려받습니다. 그래서 인자를 `new URL(...)`에 넘기는 툴에서는 `url:http://169.254.169.254/latest`와 `jar:http://169.254.169.254/x.jar!/`가 안쪽 호스트에 닿았습니다. 이제 두 접두사를 대소문자와 겹친 횟수에 상관없이 벗겨 내고 안쪽 URL을 검증합니다. 값 전체 검사에서만 빠져 있었고, `scan-embedded`는 안쪽 `http://`를 이미 찾았습니다.
+- **사설망 필터:** `240.0.0.0/4`, `192.0.0.0/24`, IPv4-translated IPv6(`::ffff:0:a.b.c.d`)를 이제 공개 주소가 아닌 것으로 분류합니다.
+
+### 추가
+
+- `SsrfGuardOkHttp.harden(...)`, `SsrfGuardSocketFactory`, `SsrfGuardConnectBlockedException`, 리다이렉트를 따라가는 `SsrfGuardOkHttpInterceptor(policy, followRedirects, maxRedirects)` 생성자, 기존 `Dns`의 응답을 걸러 주는 `SsrfGuardOkHttpDns` 생성자.
+- Feign 사전 DNS 검사: `block-private-networks`가 켜져 있으면 인터셉터가 요청 호스트를 조회해 사설 주소 응답을 거부합니다. `ssrf.guard.feign.preflight-dns-check=false`로 이 검사만 끌 수 있습니다. 연결에 고정되지 않으며 리다이렉트는 다루지 않습니다.
+
+### 변경 사항
+
+- **동작 변경 (Feign):** 사전 검사 때문에, 기본값 `block-private-networks=true`에서는 타깃이 사설 주소로 조회되는 Feign 클라이언트가 이제 차단됩니다. 내부 서비스를 의도적으로 호출하는 클라이언트는 `ssrf.guard.feign.preflight-dns-check=false`를 설정하세요.
+- **동작 변경 (허용 목록):** `ssrf.guard.suffixes`가 `.example.com`과 `*.example.com`을 `example.com`의 다른 표기로 받아들입니다. 앞의 것은 알아보기 어려운 오류로 기동에 실패했고, 뒤의 것은 받아들여졌지만 한 번도 매치되지 않았습니다. 그 밖의 와일드카드, 그리고 `ssrf.guard.exact-hosts`의 와일드카드나 앞에 붙은 점은 이제 해당 항목과 속성 이름을 알려 주는 메시지와 함께 기동에 실패합니다. 이런 항목은 이전에도 매치될 수 없었습니다.
+- **동작 변경 (WebClient):** 스타터가 만드는 WebClient 커넥터가 `ssrf.guard.connect-timeout`과 `ssrf.guard.read-timeout`(Reactor Netty 응답 제한 시간)을 적용합니다. 이전에는 Reactor Netty 기본값인 연결 30초, 응답 제한 없음으로 동작했습니다. 이 빌더로 보내는 스트리밍 호출이나 느린 호출이 `read-timeout`(기본 10초) 안에 응답을 시작하지 못하면 이제 시간 초과로 실패하므로, 그런 클라이언트는 `ssrf.guard.read-timeout`을 늘리세요.
+- **동작 변경 (툴 입력 스캐너):** 문자열 값 전체가 `http:`, `https:`, `ws:`, `wss:`, `ftp:`로 시작하면 슬래시 두 개가 없어도 URL로 읽습니다. 그래서 `http:cache-key`처럼 URL이 아닌 인자도 차단으로 보고됩니다. 스킴 뒤에 일반 공백이 오고 `@`가 없는 값(`HTTP: The Definitive Guide`)은 문장으로 보고 계속 무시합니다.
+- 입력이 관대한 표기였을 때 툴 입력 위반의 `url` 필드에는 정규화한 URL이, `url:`이나 `jar:` 접두사 뒤에 있었을 때는 안쪽 URL이 들어갑니다.
+
+### 수정
+
+- 63자를 넘는 DNS 라벨이 있으면 `UrlPolicy.validate`가 `IllegalArgumentException`을 던졌습니다. 이제 일반 `blocked_host` `SsrfGuardException`으로 처리하고 메트릭과 로그도 남기며, DNS 가드는 `UnknownHostException`으로 알립니다.
+- Spring AI와 LangChain4j의 툴 래핑 `BeanPostProcessor` 빈을 static으로 바꾸고 정책을 지연 조회합니다. 이전에는 다른 후처리기가 등록되기 전에 `UrlPolicy`, 메트릭 빈, `MeterRegistry`가 먼저 생성됐습니다.
+- `scan-embedded` 검사 시간이 인자 길이의 제곱으로 늘었습니다. URL이 없는 40,000자 인자 하나에 약 20초가 걸려 툴 호출 스레드를 붙잡았습니다. 스킴 탐색, 끝에 붙은 괄호와 문장부호 정리, 문장 속 `//[host]`의 대괄호 형태가 이제 각 글자를 정해진 횟수만 읽습니다. 200,000자도 1초 안에 끝납니다. 수집 대상은 그대로이고, 대괄호 안이 255자를 넘는 문장 속 `//[...]`만 더는 수집하지 않습니다(그렇게 긴 주소 표기는 없습니다).
+
+### 문서
+
+- 자동으로 감싸는 툴 등록 방식을 명시했습니다. Spring AI는 `ToolCallback` 빈, LangChain4j는 `ToolExecutor` 빈입니다. LangChain4j Javadoc은 `@Tool` 빈 클래스도 감싼다고 잘못 적혀 있었습니다.
+- Feign의 한계(리다이렉트 재검증 없음, 연결 고정 없음)와 요청 URL 호스트의 한계(punycode 필요, 밑줄 호스트 이름 미지원)를 문서화했고, OkHttp 리다이렉트로는 내부 주소에 닿을 수 없다고 한 로드맵의 설명을 바로잡았습니다.
+
 ## [4.0.0] — Spring Boot 4 전환과 HTTP 클라이언트 업데이트
 
 ### 호환성
