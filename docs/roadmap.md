@@ -12,7 +12,7 @@ model, not the same release train.
 ## Current state
 
 - Maven Central carries `3.3.1` for Spring Boot 3.5 with updated [IPv6 classification](guides/security-model.md).
-- `4.0.0` targets Java 21 and Spring Boot 4.2. The [versioning policy](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md) keeps Boot 3 and Boot 4 releases separate.
+- `4.1.0` targets Java 21 and Spring Boot 4.2. The [versioning policy](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md) keeps Boot 3 and Boot 4 releases separate.
 - **Modules:** core, llm, seven HTTP-client adapters (RestTemplate,
   RestClient, WebClient, Feign, OkHttp, JdkHttp, HttpClient5), two LLM
   adapters (Spring AI, LangChain4j), plus benchmarks
@@ -20,7 +20,10 @@ model, not the same release train.
 
 ## Next
 
-**OkHttp redirect hops: fixed on `main`, not yet released.**
+**Decide whether the 4.1.0 security fixes go to the Spring Boot 3 line.**
+`3.3.1` does not contain them.
+
+**OkHttp redirect hops: fixed in 4.1.0.**
 
 3.3.0 gave every hop the same checks as the first request, through a
 single core definition ([`RedirectGuard`](https://github.com/devslab-kr/ssrf-guard/blob/main/ssrf-guard-core/src/main/java/kr/devslab/ssrfguard/core/RedirectGuard.java)),
@@ -62,6 +65,7 @@ Cross-library findings are tracked in the sibling's
 
 | Version | What |
 | --- | --- |
+| 4.1.0 | **Security:** OkHttp redirect hops, Feign URL validation, tool-input scanner spellings and private address ranges |
 | 4.0.0 | Spring Boot 4 client auto-configuration, Jackson 3 and HTTP connection timeouts |
 | 3.3.1 | IPv6 classification and JDK HTTP redirect checks |
 | 3.3.0 | Redirect-hop parity via core `RedirectGuard`; the tool-input scanner stopped dropping non-`http(s)` schemes and protocol-relative URLs before the policy saw them. One breaking change — `SsrfGuardedHttpClient` requires a `Redirect.NEVER` delegate |

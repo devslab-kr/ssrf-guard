@@ -1,10 +1,10 @@
 # Installation
 
-For Spring Boot 4.2 and Java 21, use `4.0.0` for every `ssrf-guard` module. Use `3.3.1` for applications that remain on Spring Boot 3.5.
+For Spring Boot 4.2 and Java 21, use `4.1.0` for every `ssrf-guard` module. Use `3.3.1` for applications that remain on Spring Boot 3.5. The security fixes in `4.1.0` are not in `3.3.1`.
 
 When migrating to Boot 4, align all `ssrf-guard` modules and use the injected `RestClient.Builder`, `RestTemplateBuilder` or `WebClient.Builder`. DNS filtering with WebClient requires Reactor Netty and the guard-configured connector. The optional integrations target Spring Cloud 2026.0 and Spring AI 2.1.
 
-## Requirements (4.0.0)
+## Requirements (4.1.0)
 
 - **Java 21+**
 - **Spring Boot 4.2.x** (for the Spring-based modules)
@@ -21,7 +21,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -33,7 +33,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-resttemplate</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -45,7 +45,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-webclient</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -57,7 +57,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-feign</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -74,7 +74,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-springai</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -86,7 +86,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-langchain4j</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -98,7 +98,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-llm</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -117,7 +117,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-jdkhttp</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 
@@ -132,7 +132,7 @@ ssrf-guard 3.0+ is split along HTTP-client boundaries — pick the module(s) mat
     <dependency>
         <groupId>kr.devslab</groupId>
         <artifactId>ssrf-guard-okhttp</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.0</version>
     </dependency>
     ```
 

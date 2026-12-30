@@ -12,7 +12,7 @@
 ## 현재 상태
 
 - Maven Central의 `3.3.1`은 Spring Boot 3.5용입니다. [IPv6 주소 분류](guides/security-model.ko.md) 개선을 포함합니다.
-- `4.0.0`은 Java 21과 Spring Boot 4.2용입니다. [버전 정책](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)에 따라 Boot 3과 4의 릴리스를 구분합니다.
+- `4.1.0`은 Java 21과 Spring Boot 4.2용입니다. [버전 정책](https://github.com/devslab-kr/.github/blob/main/.github/VERSIONING.md)에 따라 Boot 3과 4의 릴리스를 구분합니다.
 - **모듈:** core, llm, HTTP 클라이언트 어댑터 7종(RestTemplate·RestClient·
   WebClient·Feign·OkHttp·JdkHttp·HttpClient5), LLM 어댑터 2종(Spring AI·
   LangChain4j), 벤치마크
@@ -20,7 +20,10 @@
 
 ## 다음
 
-**OkHttp 리다이렉트 홉: `main`에서 수정됨, 아직 릴리스 전.**
+**4.1.0의 보안 수정을 Spring Boot 3 라인에도 넣을지 결정.**
+`3.3.1`에는 들어 있지 않다.
+
+**OkHttp 리다이렉트 홉: 4.1.0에서 수정됨.**
 
 3.3.0이 코어의 단일 정의([`RedirectGuard`](https://github.com/devslab-kr/ssrf-guard/blob/main/ssrf-guard-core/src/main/java/kr/devslab/ssrfguard/core/RedirectGuard.java))로
 모든 홉에 첫 요청과 같은 검사를 주었다. 대상은 `jdkhttp`와 `httpclient5`였다.
@@ -58,6 +61,7 @@ OkHttp는 빠졌고, 이 페이지는 남은 위험이 좁다고 적어 두었�
 
 | 버전 | 내용 |
 | --- | --- |
+| 4.1.0 | **보안:** OkHttp 리다이렉트 홉, Feign URL 검증, 툴 입력 스캐너의 URL 표기, 사설 주소 대역 |
 | 4.0.0 | Spring Boot 4 클라이언트 자동 구성, Jackson 3, HTTP 연결 제한 시간 적용 |
 | 3.3.1 | IPv6 주소 분류와 JDK HTTP 리디렉션 검사 개선 |
 | 3.3.0 | 코어 `RedirectGuard`로 리다이렉트 홉 정합성. 툴 입력 스캐너가 비-`http(s)` 스킴과 프로토콜 상대 URL을 정책 전에 버리지 않게 됨. 파괴적 변경 1건 — `SsrfGuardedHttpClient`가 `Redirect.NEVER` delegate 요구 |
